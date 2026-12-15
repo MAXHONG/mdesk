@@ -6,6 +6,7 @@ on:
     paths-ignore:
       - ".github/workflows/mdesk-mobile.yml"
       - "docs/**"
+      - "flutter/ios/**"
   workflow_dispatch:
     inputs:
       targets:
@@ -39,7 +40,7 @@ jobs:
               ('ubuntu-22.04', 'linux', 'x64', 'x64-linux', '1.75', '3.24.5'),
               ('ubuntu-22.04-arm', 'linux', 'arm64', 'arm64-linux', '1.75', '3.44.9'),
               ('macos-26-intel', 'macos', 'x64', 'x64-osx', '1.81', '3.24.5'),
-              ('macos-26', 'macos', 'arm64', 'arm64-osx', '1.81', '3.44.9'),
+              ('macos-15', 'macos', 'arm64', 'arm64-osx', '1.81', '3.44.9'),
               ('windows-2022', 'windows', 'x64', 'x64-windows-static', '1.75', '3.24.5'),
               ('windows-11-arm', 'windows', 'arm64', 'arm64-windows-static', '1.75', '3.44.9'),
           ]
