@@ -4257,6 +4257,9 @@ List<String> getPrinterNames() {
   }
 }
 
+const String mdeskSourceUrl =
+    'https://github.com/MAXHONG/mdesk/tree/feature/mdesk-builds';
+
 String _appName = '';
 String get appName {
   if (_appName.isEmpty) {

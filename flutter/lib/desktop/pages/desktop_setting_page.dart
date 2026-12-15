@@ -1976,7 +1976,7 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
                               title: 'Disable UDP',
                               showTooltip: true,
                               tooltipMessage:
-                                  '${translate('disable-udp-tip')}\n\n${translate('server-oss-not-support-tip')}',
+                                  '${translate('disable-udp-tip')}\n\n${translate('mdesk-tcp-tip')}',
                               trailing: Switch(
                                 value: bind.mainGetOptionSync(
                                         key: kOptionDisableUdp) ==
@@ -2648,6 +2648,12 @@ class _AboutState extends State<_About> {
               const SizedBox(
                 height: 8.0,
               ),
+              SelectionArea(
+                  child: Text(translate('mdesk-build'))),
+              InkWell(
+                  onTap: () => launchUrlString(mdeskSourceUrl),
+                  child: Text(translate('mdesk-source'), style: linkStyle)
+                      .marginSymmetric(vertical: 4.0)),
               SelectionArea(
                   child: Text('${translate('Version')}: $version')
                       .marginSymmetric(vertical: 4.0)),

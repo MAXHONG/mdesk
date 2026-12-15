@@ -1,0 +1,291 @@
+name: MDesk desktop test builds
+
+on:
+  push:
+    branches: [feature/mdesk-builds]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mdesk-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bridge:
+    uses: ./.github/workflows/bridge.yml
+    with:
+      use-cache: false
+
+  desktop:
+    name: ${{ matrix.platform }} / ${{ matrix.arch }}
+    needs: bridge
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-22.04,     platform: linux,   arch: x64,   triplet: x64-linux,            rust: "1.75", flutter: "3.24.5" }
+          - { os: ubuntu-22.04-arm, platform: linux,   arch: arm64, triplet: arm64-linux,          rust: "1.75", flutter: "3.44.9" }
+          - { os: macos-26-intel,   platform: macos,   arch: x64,   triplet: x64-osx,              rust: "1.81", flutter: "3.24.5" }
+          - { os: macos-26,         platform: macos,   arch: arm64, triplet: arm64-osx,            rust: "1.81", flutter: "3.44.9" }
+          - { os: windows-2022,     platform: windows, arch: x64,   triplet: x64-windows-static,   rust: "1.75", flutter: "3.24.5" }
+          - { os: windows-11-arm,   platform: windows, arch: arm64, triplet: arm64-windows-static, rust: "1.75", flutter: "3.44.9" }
+    env:
+      VCPKG_BINARY_SOURCES: clear
+      VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d
+      CARGO_INCREMENTAL: "0"
+      CARGO_BUILD_JOBS: "3"
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      ARCH: ${{ matrix.arch }}
+      PACKAGE: mdesk-${{ matrix.platform }}-${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          submodules: recursive
+
+      - name: Restore generated bindings for this SDK
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: ${{ matrix.flutter == '3.44.9' && 'bridge-artifact-flutter-3.44' || 'bridge-artifact' }}
+          path: ./
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential clang cmake libclang-dev llvm-dev \
+            libasound2-dev libayatana-appindicator3-dev libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev libgtk-3-dev libpulse-dev libssl-dev \
+            libunwind-dev libva-dev libvdpau-dev libxcb-randr0-dev libxcb-shape0-dev \
+            libxcb-xfixes0-dev libxdo-dev libxfixes-dev libwayland-dev wayland-protocols \
+            nasm ninja-build pkg-config python3-venv unzip xz-utils
+          # vcpkg's SPDX generator needs a newer CMake than Jammy ships.
+          python3 -m venv "$RUNNER_TEMP/vcpkg-tools"
+          "$RUNNER_TEMP/vcpkg-tools/bin/pip" install --only-binary=:all: cmake==4.3.0
+
+      - name: Install macOS build dependencies
+        if: runner.os == 'macOS'
+        run: |
+          command -v pkg-config || brew install pkg-config
+          if [[ "$ARCH" == arm64 ]]; then
+            brew install gnu-sed
+            echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+          else
+            # The x86 codec assembler still requires the NASM 2.x CLI.
+            cd "$RUNNER_TEMP"
+            curl -fsSL --retry 3 https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip -o nasm.zip
+            echo '0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm.zip' | shasum -a 256 -c -
+            unzip -q nasm.zip
+            echo "$RUNNER_TEMP/nasm-2.16.03" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install Windows LLVM
+        if: runner.os == 'Windows'
+        uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
+        with:
+          version: "15.0.6"
+
+      - name: Ensure the Windows Flutter installer can extract its SDK
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          if ! command -v unzip >/dev/null; then
+            choco install unzip --yes --no-progress
+            echo "C:/ProgramData/chocolatey/bin" >> "$GITHUB_PATH"
+          fi
+
+      - name: Install the macOS or Linux x64 Flutter SDK
+        if: runner.os == 'macOS' || (runner.os == 'Linux' && matrix.arch == 'x64')
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter }}
+          cache: false
+
+      # The official Linux SDK archive bundles x64 Dart. Bootstrapping the pinned
+      # Flutter checkout selects its native Linux arm64 Dart and GTK engine.
+      - name: Fetch Flutter 3.44.9 for Linux arm64
+        if: runner.os == 'Linux' && matrix.arch == 'arm64'
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          repository: flutter/flutter
+          ref: refs/tags/3.44.9
+          persist-credentials: false
+          path: toolchains/flutter
+
+      - name: Verify Linux arm64 Flutter
+        if: runner.os == 'Linux' && matrix.arch == 'arm64'
+        run: |
+          cd toolchains/flutter
+          test "$(git rev-parse HEAD)" = 6b182d2c7585eba26d4edce0f97630effd256c33
+          test "$(cat bin/internal/engine.version)" = 5a2a6a42cce67f965cf540fcecf616faca624aa1
+          bin/flutter precache --linux
+          bin/dart --version 2>&1 | grep 'linux_arm64'
+          echo "$PWD/bin" >> "$GITHUB_PATH"
+
+      - name: Install Windows Flutter SDK
+        if: runner.os == 'Windows'
+        id: windows-flutter
+        uses: subosito/flutter-action@2783a3f08e1baf891508463f8c6653c258246225
+        with:
+          channel: stable
+          flutter-version: ${{ matrix.flutter }}
+          architecture: x64
+          cache: false
+
+      - name: Prepare the matching Windows Flutter engine
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          SDK: ${{ steps.windows-flutter.outputs['CACHE-PATH'] }}
+        run: |
+          $cache = Join-Path $env:SDK 'bin/cache'
+          if ($env:ARCH -eq 'arm64') {
+            Remove-Item -Force (Join-Path $cache 'engine-dart-sdk.stamp') -ErrorAction SilentlyContinue
+            & "$env:SDK/bin/internal/update_dart_sdk.ps1"
+            if ((& "$env:SDK/bin/dart.bat" --version 2>&1 | Out-String) -notmatch "windows_arm64") {
+              throw 'Expected native ARM64 Dart'
+            }
+          }
+          & "$env:SDK/bin/flutter.bat" precache --windows
+          if ($LASTEXITCODE -ne 0) { throw 'Flutter precache failed' }
+          $engine = Join-Path $cache "artifacts/engine/windows-$($env:ARCH)-release"
+          if (!(Test-Path $engine)) { throw 'Missing Windows engine for target architecture' }
+          if ($env:ARCH -eq 'x64') {
+            # Upstream's Flutter 3.24 Windows correction, pinned by digest.
+            Invoke-WebRequest https://github.com/rustdesk/engine/releases/download/main/windows-x64-release.zip -OutFile engine.zip
+            if ((Get-FileHash engine.zip -Algorithm SHA256).Hash -ne 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e') {
+              throw 'Windows Flutter engine digest mismatch'
+            }
+            Expand-Archive -Path engine.zip -DestinationPath $engine -Force
+          }
+
+      - name: Prepare Flutter dependencies
+        shell: bash
+        run: |
+          if [[ "$ARCH" == arm64 ]]; then
+            if [[ "$RUNNER_OS" == macOS ]]; then
+              flutter config --no-enable-swift-package-manager
+            fi
+            bash .github/patches/apply_flutter_3.44_source_patches.sh
+          else
+            SDK="$(dirname "$(dirname "$(command -v flutter)")")"
+            git -C "$SDK" apply "$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          fi
+          cd flutter
+          flutter pub get --enforce-lockfile
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: ${{ matrix.rust }}
+          components: rustfmt
+
+      - name: Set up vcpkg
+        uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
+        with:
+          vcpkgGitCommitId: ${{ env.VCPKG_COMMIT }}
+          vcpkgDirectory: ${{ runner.os == 'Windows' && 'C:/vcpkg' || format('{0}/vcpkg', runner.temp) }}
+          doNotCache: true
+
+      - name: Build pinned native libraries
+        shell: bash
+        env:
+          TRIPLET: ${{ matrix.triplet }}
+        run: |
+          if [[ "$RUNNER_OS" == Windows ]]; then
+            export VCPKG_DEFAULT_HOST_TRIPLET="$TRIPLET"
+            if [[ "$ARCH" == arm64 ]]; then
+              echo "SODIUM_LIB_DIR=$VCPKG_ROOT/installed/$TRIPLET/lib" >> "$GITHUB_ENV"
+            fi
+          elif [[ "$RUNNER_OS" == Linux ]]; then
+            export PATH="$RUNNER_TEMP/vcpkg-tools/bin:$PATH"
+          fi
+          "$VCPKG_ROOT/vcpkg" install --triplet "$TRIPLET" \
+            --x-install-root="$VCPKG_ROOT/installed" --clean-after-build
+
+      - name: Build the Linux Debian package
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          export DEB_ARCH=amd64
+          if [[ "$ARCH" == arm64 ]]; then
+            export DEB_ARCH=arm64
+            sed -i 's@build/linux/x64/@build/linux/arm64/@' build.py
+          fi
+          # No separately downloaded privileged DRM capture helper in test builds.
+          python3 build.py --flutter --hwcodec --unix-file-copy-paste --no-drm
+          mkdir dist
+          mv rustdesk-*.deb "dist/$PACKAGE.deb"
+          test "$(dpkg-deb -f "dist/$PACKAGE.deb" Architecture)" = "$DEB_ARCH"
+          dpkg-deb -x "dist/$PACKAGE.deb" "$RUNNER_TEMP/deb"
+          app="$RUNNER_TEMP/deb/usr/share/rustdesk"
+          test -x "$app/rustdesk"
+          test -s "$app/lib/librustdesk.so"
+          test -s "$app/lib/libapp.so"
+
+      - name: Build and archive the macOS application
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          args=(--flutter --hwcodec --unix-file-copy-paste)
+          cpu=x86_64
+          if [[ "$ARCH" == arm64 ]]; then
+            cpu=arm64
+            args+=(--screencapturekit)
+            export MACOSX_DEPLOYMENT_TARGET=12.3
+            sed -i 's/MACOSX_DEPLOYMENT_TARGET=10.14/MACOSX_DEPLOYMENT_TARGET=12.3/' build.py
+            sed -i "s/platform :osx, '.*'/platform :osx, '12.3'/" flutter/macos/Podfile
+            sed -i 's/osx_minimum_system_version = "[0-9.]*"/osx_minimum_system_version = "12.3"/' Cargo.toml
+            sed -i 's/MACOSX_DEPLOYMENT_TARGET = [0-9.]*;/MACOSX_DEPLOYMENT_TARGET = 12.3;/' flutter/macos/Runner.xcodeproj/project.pbxproj
+          fi
+          python3 build.py "${args[@]}"
+          app=flutter/build/macos/Build/Products/Release/RustDesk.app
+          lipo "$app/Contents/MacOS/RustDesk" -verify_arch "$cpu"
+          lipo "$app/Contents/MacOS/service" -verify_arch "$cpu"
+          mkdir dist
+          ditto -c -k --sequesterRsrc --keepParent "$app" "dist/$PACKAGE.zip"
+
+      - name: Build the Windows folder distribution
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $buildArgs = @('--portable', '--flutter', '--skip-portable-pack', '--hwcodec')
+          if ($env:ARCH -eq 'x64') { $buildArgs += '--vram' }
+          python3 build.py @buildArgs
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
+          $folder = "flutter/build/windows/$env:ARCH/runner/Release"
+          foreach ($file in @('rustdesk.exe', 'librustdesk.dll', 'flutter_windows.dll', 'dylib_virtual_display.dll', 'data/app.so')) {
+            if (!(Test-Path "$folder/$file" -PathType Leaf)) { throw "Missing $file" }
+          }
+          New-Item -ItemType Directory dist | Out-Null
+          Compress-Archive -Path "$folder/*" -DestinationPath "dist/$env:PACKAGE.zip"
+
+      - name: Record source revision and checksums
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, os, pathlib, shutil
+          out = pathlib.Path("dist")
+          package, = out.iterdir()
+          shutil.copyfile("LICENCE", out / "LICENCE")
+          checksum = hashlib.sha256(package.read_bytes()).hexdigest()
+          (out / "SHA256SUMS").write_text(f"{checksum}  {package.name}\n", encoding="ascii")
+          (out / "SOURCE.txt").write_text(
+              f"{os.environ['GITHUB_SERVER_URL']}/{os.environ['GITHUB_REPOSITORY']}/commit/{os.environ['GITHUB_SHA']}\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Upload unsigned test package
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: ${{ env.PACKAGE }}
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14

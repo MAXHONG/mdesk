@@ -824,6 +824,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           if (isAndroid && !outgoingOnly && !_isUsingPublicServer)
             SettingsTile.switchTile(
               title: Text(translate('Disable UDP')),
+              description: Text(translate('mdesk-tcp-tip')),
               initialValue: _disableUdp,
               onToggle: isOptionFixed(kOptionDisableUdp)
                   ? null
@@ -1059,6 +1060,11 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
         SettingsSection(
           title: Text(translate("About")),
           tiles: [
+            SettingsTile(
+                onPressed: (context) => launchUrlString(mdeskSourceUrl),
+                title: Text(translate('mdesk-build')),
+                description: Text(translate('mdesk-source')),
+                leading: const Icon(Icons.code)),
             SettingsTile(
                 onPressed: (context) async {
                   await launchUrl(Uri.parse(url));
