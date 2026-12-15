@@ -7,6 +7,12 @@ on:
       - ".github/workflows/mdesk-desktop.yml"
       - "docs/**"
   workflow_dispatch:
+    inputs:
+      platform:
+        description: Select mobile targets
+        type: choice
+        options: [all, ios, android]
+        default: all
 
 permissions:
   contents: read
@@ -23,44 +29,77 @@ env:
   CI: "true"
 
 jobs:
+  targets:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          PLATFORM: ${{ inputs.platform }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re
+          from pathlib import Path
+
+          builds = [
+              dict(
+                  package='android-arm64-v8a-debug-signed',
+                  os='ubuntu-24.04',
+                  target='aarch64-linux-android',
+                  abi='arm64-v8a',
+                  sysroot='aarch64-linux-android',
+                  script='ndk_arm64.sh',
+                  platform='android-arm64',
+              ),
+              dict(
+                  package='android-armeabi-v7a-debug-signed',
+                  os='ubuntu-24.04',
+                  target='armv7-linux-androideabi',
+                  abi='armeabi-v7a',
+                  sysroot='arm-linux-androideabi',
+                  script='ndk_arm.sh',
+                  platform='android-arm',
+              ),
+              dict(
+                  package='android-x86_64-debug-signed',
+                  os='ubuntu-24.04',
+                  target='x86_64-linux-android',
+                  abi='x86_64',
+                  sysroot='x86_64-linux-android',
+                  script='ndk_x64.sh',
+                  platform='android-x64',
+              ),
+              dict(
+                  package='ios-arm64-unsigned',
+                  os='macos-15',
+                  target='aarch64-apple-ios',
+              ),
+          ]
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          message = (event.get('head_commit') or {}).get('message', '')
+          selection = re.search(r'^MDesk-Mobile: (ios|android|all)$', message, re.MULTILINE)
+          platform = os.environ['PLATFORM'] or (selection[1] if selection else 'all')
+          included = [r for r in builds if platform == 'all' or r['package'].startswith(platform + '-')]
+          if not included:
+              raise SystemExit('Unknown mobile target')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('matrix=' + json.dumps({'include': included}), file=output)
+          PYTHON
+
   bridge:
     uses: ./.github/workflows/bridge.yml
     with:
       use-cache: false
 
   mobile:
-    needs: bridge
+    needs: [bridge, targets]
     name: ${{ matrix.package }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - package: android-arm64-v8a-debug-signed
-            os: ubuntu-24.04
-            target: aarch64-linux-android
-            abi: arm64-v8a
-            sysroot: aarch64-linux-android
-            script: ndk_arm64.sh
-            platform: android-arm64
-          - package: android-armeabi-v7a-debug-signed
-            os: ubuntu-24.04
-            target: armv7-linux-androideabi
-            abi: armeabi-v7a
-            sysroot: arm-linux-androideabi
-            script: ndk_arm.sh
-            platform: android-arm
-          - package: android-x86_64-debug-signed
-            os: ubuntu-24.04
-            target: x86_64-linux-android
-            abi: x86_64
-            sysroot: x86_64-linux-android
-            script: ndk_x64.sh
-            platform: android-x64
-          - package: ios-arm64-unsigned
-            os: macos-15
-            target: aarch64-apple-ios
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     defaults:
       run:
         shell: bash
@@ -172,6 +211,10 @@ jobs:
           archive=flutter/build/ios/archive/Runner.xcarchive
           test -s "$archive/Products/Applications/Runner.app/Runner"
           plutil -lint "$archive/Info.plist"
+          info="$archive/Products/Applications/Runner.app/Info.plist"
+          test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.8aai.mdesk
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$info")" = mdesk
+          test ! -e "$archive/Products/Applications/Runner.app/embedded.mobileprovision"
           mkdir -p dist
           ditto -c -k --keepParent "$archive" "dist/$PACKAGE.xcarchive.zip"
 
