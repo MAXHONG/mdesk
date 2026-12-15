@@ -8,7 +8,7 @@ MDesk 是基于 RustDesk 的非官方自编译版。此分支保留了原版的�
 
 | 系统 | 测试范围 |
 | --- | --- |
-| Windows、macOS、Linux | 原生 Flutter 桌面端。未提供正式开发者签名或公证。 |
+| Windows、macOS、Linux | 原生 Flutter 桌面端。macOS 打包后使用临时签名并检查完整性。未提供正式开发者签名或公证。 |
 | Android | 按 CPU 选择 arm64-v8a、armeabi-v7a 或 x86_64。使用构建机的临时调试证书，后续构建的签名可能不同。 |
 | iOS | 面向 ARM64 真机的未签名 Xcode 归档。安装需 Apple 开发团队签名和匹配的描述文件。iOS 仍受原客户端平台能力限制。 |
 

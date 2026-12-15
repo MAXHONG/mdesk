@@ -324,8 +324,16 @@ jobs:
           for lib in liblibrustdesk.dylib App.framework/App FlutterMacOS.framework/FlutterMacOS; do
             lipo "$app/Contents/Frameworks/$lib" -verify_arch "$cpu"
           done
+          # The Rust service is staged after Xcode signs the app. Re-seal
+          # inside out using only ad hoc signatures and the release entitlements.
+          codesign --force --sign - --timestamp=none --options runtime "$app/Contents/MacOS/service"
+          codesign --force --sign - --timestamp=none --options runtime \
+            --entitlements flutter/macos/Runner/Release.entitlements "$app"
+          codesign --verify --deep --strict "$app"
           mkdir dist
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/$PACKAGE.zip"
+          ditto -xk "dist/$PACKAGE.zip" "$RUNNER_TEMP/mdesk-verify"
+          codesign --verify --deep --strict "$RUNNER_TEMP/mdesk-verify/RustDesk.app"
 
       - name: Build the Windows folder distribution
         if: runner.os == 'Windows'
@@ -358,7 +366,7 @@ jobs:
           )
           PY
 
-      - name: Upload unsigned test package
+      - name: Upload desktop test package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: ${{ env.PACKAGE }}
