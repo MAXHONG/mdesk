@@ -3,16 +3,60 @@ name: MDesk desktop test builds
 on:
   push:
     branches: [feature/mdesk-builds]
+    paths-ignore:
+      - ".github/workflows/mdesk-mobile.yml"
+      - "docs/**"
   workflow_dispatch:
+    inputs:
+      targets:
+        description: 'Space-separated targets like macos-arm64 windows-x64. Empty selects all.'
+        type: string
+        required: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: mdesk-desktop-${{ github.ref }}
-  cancel-in-progress: true
+  group: mdesk-desktop-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 jobs:
+  targets:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+    steps:
+      - id: select
+        env:
+          TARGETS: ${{ inputs.targets }}
+        run: |
+          python3 - <<'PYTHON'
+          import json, os, re
+          from pathlib import Path
+
+          # Only select from the fixed list of supported, standard hosted runners.
+          builds = [
+              ('ubuntu-22.04', 'linux', 'x64', 'x64-linux', '1.75', '3.24.5'),
+              ('ubuntu-22.04-arm', 'linux', 'arm64', 'arm64-linux', '1.75', '3.44.9'),
+              ('macos-26-intel', 'macos', 'x64', 'x64-osx', '1.81', '3.24.5'),
+              ('macos-26', 'macos', 'arm64', 'arm64-osx', '1.81', '3.44.9'),
+              ('windows-2022', 'windows', 'x64', 'x64-windows-static', '1.75', '3.24.5'),
+              ('windows-11-arm', 'windows', 'arm64', 'arm64-windows-static', '1.75', '3.44.9'),
+          ]
+          fields = ('os', 'platform', 'arch', 'triplet', 'rust', 'flutter')
+          available = {row[1] + '-' + row[2]: dict(zip(fields, row)) for row in builds}
+          event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
+          message = (event.get('head_commit') or {}).get('message', '')
+          selection = re.search(r'^MDesk-Desktop: (.+)$', message, re.MULTILINE)
+          requested = os.environ['TARGETS'] or (selection[1] if selection else '')
+          targets = list(dict.fromkeys(requested.split())) or list(available)
+          if set(targets) - available.keys():
+              raise SystemExit('Use one or more of ' + ' '.join(available))
+          matrix = {'include': [available[name] for name in targets]}
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
+              print('matrix=' + json.dumps(matrix), file=output)
+          PYTHON
+
   bridge:
     uses: ./.github/workflows/bridge.yml
     with:
@@ -20,19 +64,12 @@ jobs:
 
   desktop:
     name: ${{ matrix.platform }} / ${{ matrix.arch }}
-    needs: bridge
+    needs: [bridge, targets]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { os: ubuntu-22.04,     platform: linux,   arch: x64,   triplet: x64-linux,            rust: "1.75", flutter: "3.24.5" }
-          - { os: ubuntu-22.04-arm, platform: linux,   arch: arm64, triplet: arm64-linux,          rust: "1.75", flutter: "3.44.9" }
-          - { os: macos-26-intel,   platform: macos,   arch: x64,   triplet: x64-osx,              rust: "1.81", flutter: "3.24.5" }
-          - { os: macos-26,         platform: macos,   arch: arm64, triplet: arm64-osx,            rust: "1.81", flutter: "3.44.9" }
-          - { os: windows-2022,     platform: windows, arch: x64,   triplet: x64-windows-static,   rust: "1.75", flutter: "3.24.5" }
-          - { os: windows-11-arm,   platform: windows, arch: arm64, triplet: arm64-windows-static, rust: "1.75", flutter: "3.44.9" }
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
     env:
       VCPKG_BINARY_SOURCES: clear
       VCPKG_COMMIT: 9e593bb18ea69cc5095e012465dcd675a822ed0d
@@ -218,10 +255,13 @@ jobs:
             sed -i 's@build/linux/x64/@build/linux/arm64/@' build.py
           fi
           # No separately downloaded privileged DRM capture helper in test builds.
+          # Avoid inheriting the CI user's UID/GID on system service binaries.
+          sed -i 's/dpkg-deb -b tmpdeb/dpkg-deb --root-owner-group -b tmpdeb/g' build.py
           python3 build.py --flutter --hwcodec --unix-file-copy-paste --no-drm
           mkdir dist
           mv rustdesk-*.deb "dist/$PACKAGE.deb"
           test "$(dpkg-deb -f "dist/$PACKAGE.deb" Architecture)" = "$DEB_ARCH"
+          dpkg-deb --fsys-tarfile "dist/$PACKAGE.deb" | tar --numeric-owner -tvf - | awk '$2 != "0/0" { bad=1 } END { exit bad }'
           dpkg-deb -x "dist/$PACKAGE.deb" "$RUNNER_TEMP/deb"
           app="$RUNNER_TEMP/deb/usr/share/rustdesk"
           test -x "$app/rustdesk"
