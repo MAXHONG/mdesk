@@ -169,6 +169,34 @@ pub fn core_main() -> Option<CoreMainAction> {
             return None;
         }
     }
+    #[cfg(target_os = "macos")]
+    {
+        let file = config::Config::file();
+        if args.first().map(String::as_str) == Some("--mdesk-check-paths") {
+            println!("{}", file.display());
+            println!("{}", config::Config::ipc_path(""));
+            println!("{}", config::Config::ipc_path("_service"));
+            return None;
+        }
+        // A desktop ID normally derives from the NIC. Two clients on the
+        // same Mac must never claim the same default ID with different keys.
+        if args.is_empty() || args.first().map(String::as_str) == Some("--server") {
+            match file.try_exists() {
+                Ok(false) => {
+                    config::Config::update_id();
+                    if !file.is_file() {
+                        eprintln!("MDesk could not persist its device identity");
+                        return None;
+                    }
+                }
+                Ok(true) => {}
+                Err(err) => {
+                    eprintln!("MDesk could not check its device identity: {err}");
+                    return None;
+                }
+            }
+        }
+    }
     #[cfg(windows)]
     {
         _is_quick_support |= !crate::platform::is_installed()

@@ -313,13 +313,16 @@ jobs:
             cp target/aarch64-apple-darwin/release/{liblibrustdesk.dylib,service} target/release/
             cp target/release/{liblibrustdesk.dylib,librustdesk.dylib}
             (cd flutter && FLUTTER_XCODE_ARCHS=arm64 FLUTTER_XCODE_ONLY_ACTIVE_ARCH=NO flutter build macos --release)
-            cp target/release/service flutter/build/macos/Build/Products/Release/RustDesk.app/Contents/MacOS/
+            cp target/release/service flutter/build/macos/Build/Products/Release/MDesk.app/Contents/MacOS/
             echo "Apple Silicon cross-build using software codecs" >> "$GITHUB_STEP_SUMMARY"
           else
             python3 build.py "${args[@]}"
           fi
-          app=flutter/build/macos/Build/Products/Release/RustDesk.app
-          lipo "$app/Contents/MacOS/RustDesk" -verify_arch "$cpu"
+          app=flutter/build/macos/Build/Products/Release/MDesk.app
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.8aai.mdesk
+          test "$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" = MDesk
+          test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = mdesk
+          lipo "$app/Contents/MacOS/MDesk" -verify_arch "$cpu"
           lipo "$app/Contents/MacOS/service" -verify_arch "$cpu"
           for lib in liblibrustdesk.dylib App.framework/App FlutterMacOS.framework/FlutterMacOS; do
             lipo "$app/Contents/Frameworks/$lib" -verify_arch "$cpu"
@@ -333,7 +336,7 @@ jobs:
           mkdir dist
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/$PACKAGE.zip"
           ditto -xk "dist/$PACKAGE.zip" "$RUNNER_TEMP/mdesk-verify"
-          codesign --verify --deep --strict "$RUNNER_TEMP/mdesk-verify/RustDesk.app"
+          codesign --verify --deep --strict "$RUNNER_TEMP/mdesk-verify/MDesk.app"
 
       - name: Build the Windows folder distribution
         if: runner.os == 'Windows'

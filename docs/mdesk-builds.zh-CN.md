@@ -12,7 +12,15 @@ MDesk 是基于 RustDesk 的非官方自编译版。此分支保留了原版的�
 | Android | 按 CPU 选择 arm64-v8a、armeabi-v7a 或 x86_64。使用构建机的临时调试证书，后续构建的签名可能不同。 |
 | iOS | 面向 ARM64 真机的未签名 Xcode 归档。安装需 Apple 开发团队签名和匹配的描述文件。iOS 仍受原客户端平台能力限制。 |
 
-请在独立的测试设备或系统环境中验证。应用展示名称已标明 MDesk，除 iOS 外，部分系统标识、服务、配置路径和 URL 协议仍与 RustDesk 共用。不要在运行中的官方版上直接覆盖安装，也不要为安装测试包关闭系统安全功能。仓库不含完整 Web 会话运行时代码，未生成浏览器客户端。
+请在独立的测试设备或系统环境中验证。应用展示名称已标明 MDesk，在 Windows、Linux 和 Android 上，部分系统标识、服务、配置路径和 URL 协议仍与 RustDesk 共用。不要在运行中的官方版上直接覆盖安装，也不要为安装测试包关闭系统安全功能。仓库不含完整 Web 会话运行时代码，未生成浏览器客户端。
+
+## macOS 双开测试
+
+只使用解压后名为 `MDesk.app` 的新包。早期 `RustDesk.app` 包仍会与原版共享数据。新版本的 Bundle ID 为 `com.8aai.mdesk`，协议是 `mdesk://`，配置保存在 `~/Library/Preferences/com.8aai.MDesk/`，日志位于 `~/Library/Logs/MDesk/`。启动前可运行 `MDesk.app/Contents/MacOS/MDesk --mdesk-check-paths` 检查配置路径与两种 IPC 路径。只使用用户目录下的 GUI，不用安装系统后台服务。
+
+新配置使用独立随机 ID。请勿复制另一套软件的 ID、密钥、密码和信任记录。macOS 可能要求对 MDesk 独立授权屏幕录制、辅助功能。只对获准设备进行测试。为避免争用，Mac 版不监听局域网发现端口，保持直连 IP 服务器关闭。该版本不会使用原版更新器，升级请核对本分支构建。撤回测试时退出 MDesk，只移走自己的应用包即可。
+
+变更涉及 macOS Runner 的应用标识、`build.py` 和桌面工作流的产物路径、`src/common.rs` 的命名空间、`src/core_main.rs` 的首次 ID 分配，以及 macOS 平台服务、更新目录与局域网监听。请复测首次启动、再次启动 ID 保留、原版 IPC 独立、服务器注册与手动授权。
 
 ## 选择构建目标
 

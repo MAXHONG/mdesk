@@ -122,7 +122,20 @@ impl Drop for SimpleCallOnReturn {
 
 /// `sodium_init()` chooses libsodium's implementations, so it runs before anything else uses the
 /// library: a later call swaps Poly1305 under a computation another thread is in the middle of.
+// Both Flutter entrypoints and the standalone service must select the same
+// namespace before the first lazy Config, log or IPC lookup.
+#[cfg(target_os = "macos")]
+fn select_mdesk_namespace() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| {
+        *config::ORG.write().unwrap_or_else(|e| e.into_inner()) = "com.8aai".to_owned();
+        *config::APP_NAME.write().unwrap_or_else(|e| e.into_inner()) = "MDesk".to_owned();
+    });
+}
+
 pub fn init_sodium() {
+    #[cfg(target_os = "macos")]
+    select_mdesk_namespace();
     if hbb_common::sodiumoxide::init().is_err() {
         log::error!("Failed to initialize libsodium");
     }
@@ -2516,6 +2529,8 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
+    #[cfg(target_os = "macos")]
+    select_mdesk_namespace();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {
         read_custom_client(data.trim());
@@ -2634,7 +2649,9 @@ pub fn read_custom_client(config: &str) {
         return;
     };
 
-    if let Some(app_name) = data.remove("app-name") {
+    // A signed preset may supply options, but cannot rename the Mac app into
+    // another installation's configuration or IPC namespace.
+    if let Some(app_name) = data.remove("app-name").filter(|_| !cfg!(target_os = "macos")) {
         if let Some(app_name) = app_name.as_str() {
             *config::APP_NAME.write().unwrap() = app_name.to_owned();
         }
