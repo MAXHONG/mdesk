@@ -14,6 +14,12 @@ MDesk 是基于 RustDesk 的非官方自编译版。此分支保留了原版的�
 
 请在独立的测试设备或系统环境中验证。应用展示名称已标明 MDesk，除 iOS 外，部分系统标识、服务、配置路径和 URL 协议仍与 RustDesk 共用。不要在运行中的官方版上直接覆盖安装，也不要为安装测试包关闭系统安全功能。仓库不含完整 Web 会话运行时代码，未生成浏览器客户端。
 
+## 选择构建目标
+
+在 `feature/mdesk-builds` 上推送构建相关变更时，默认编译全部相应目标。可在提交说明中另起一行写 `MDesk-Desktop: macos-arm64` 或 `MDesk-Mobile: ios`，仅运行所选目标。桌面端可用空格分隔多个目标。只修改桌面或移动工作流时不会额外触发另一端。只修改 iOS 工程时不触发桌面工作流。
+
+Apple 芯片构建机紧缺时，可在提交说明中加 `[mdesk-intel]` 选择 GitHub 的 Intel 主机。iOS 仍编译真机 ARM64。此时 macOS ARM64 走交叉编译，使用软件编解码，不包含依赖宿主 FFmpeg 的硬件编解码选项。默认原生 ARM64 任务保留硬件编解码。构建脚本核对应用、辅助服务和核心库的目标架构。签名和实机验证需要另行完成。
+
 ## iOS 身份和本地签名
 
 iOS 的 Debug、Profile 和 Release 统一使用 `com.8aai.mdesk`，处理 `mdesk://` 链接，避免与原版竞争 `rustdesk://`。仓库不指定开发团队。编译未签名归档不代表该标识已在 Apple 注册，也不会自动上传至 App Store Connect。

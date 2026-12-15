@@ -9,6 +9,10 @@ on:
       - "flutter/ios/**"
   workflow_dispatch:
     inputs:
+      intel_host:
+        description: Use an Intel Mac for Apple targets if ARM runners are unavailable
+        type: boolean
+        default: false
       targets:
         description: 'Space-separated targets like macos-arm64 windows-x64. Empty selects all.'
         type: string
@@ -29,6 +33,7 @@ jobs:
     steps:
       - id: select
         env:
+          INTEL_HOST: ${{ inputs.intel_host || contains(github.event.head_commit.message, '[mdesk-intel]') }}
           TARGETS: ${{ inputs.targets }}
         run: |
           python3 - <<'PYTHON'
@@ -46,6 +51,8 @@ jobs:
           ]
           fields = ('os', 'platform', 'arch', 'triplet', 'rust', 'flutter')
           available = {row[1] + '-' + row[2]: dict(zip(fields, row)) for row in builds}
+          if os.getenv('INTEL_HOST') == 'true':
+              available['macos-arm64']['os'] = 'macos-15-intel'
           event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
           message = (event.get('head_commit') or {}).get('message', '')
           selection = re.search(r'^MDesk-Desktop: (.+)$', message, re.MULTILINE)
@@ -112,7 +119,8 @@ jobs:
           if [[ "$ARCH" == arm64 ]]; then
             brew install gnu-sed
             echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
-          else
+          fi
+          if [[ "$(uname -m)" == x86_64 ]]; then
             # The x86 codec assembler still requires the NASM 2.x CLI.
             cd "$RUNNER_TEMP"
             curl -fsSL --retry 3 https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip -o nasm.zip
@@ -243,6 +251,18 @@ jobs:
           elif [[ "$RUNNER_OS" == Linux ]]; then
             export PATH="$RUNNER_TEMP/vcpkg-tools/bin:$PATH"
           fi
+          if [[ "$RUNNER_OS" == macOS && "$ARCH" == arm64 && "$(uname -m)" == x86_64 ]]; then
+            # The upstream FFmpeg overlay is host-only on macOS. The Intel
+            # fallback produces a software-codec build for ARM, with no x86 libs.
+            python3 - <<'PYTHON'
+          import json, pathlib
+          p = pathlib.Path("vcpkg.json")
+          manifest = json.loads(p.read_text())
+          manifest["dependencies"] = [d for d in manifest["dependencies"] if not d.get("host")]
+          p.write_text(json.dumps(manifest, indent=2))
+          PYTHON
+            rustup target add aarch64-apple-darwin
+          fi
           "$VCPKG_ROOT/vcpkg" install --triplet "$TRIPLET" \
             --x-install-root="$VCPKG_ROOT/installed" --clean-after-build
 
@@ -284,10 +304,26 @@ jobs:
             sed -i 's/osx_minimum_system_version = "[0-9.]*"/osx_minimum_system_version = "12.3"/' Cargo.toml
             sed -i 's/MACOSX_DEPLOYMENT_TARGET = [0-9.]*;/MACOSX_DEPLOYMENT_TARGET = 12.3;/' flutter/macos/Runner.xcodeproj/project.pbxproj
           fi
-          python3 build.py "${args[@]}"
+          if [[ "$ARCH" == arm64 && "$(uname -m)" == x86_64 ]]; then
+            export SDKROOT="$(xcrun --sdk macosx --show-sdk-path)"
+            export BINDGEN_EXTRA_CLANG_ARGS_aarch64_apple_darwin="-target arm64-apple-macos12.3 -isysroot $SDKROOT"
+            cargo build --locked --release --target aarch64-apple-darwin --lib --bin service \
+              --features flutter,unix-file-copy-paste,screencapturekit
+            mkdir -p target/release
+            cp target/aarch64-apple-darwin/release/{liblibrustdesk.dylib,service} target/release/
+            cp target/release/{liblibrustdesk.dylib,librustdesk.dylib}
+            (cd flutter && FLUTTER_XCODE_ARCHS=arm64 FLUTTER_XCODE_ONLY_ACTIVE_ARCH=NO flutter build macos --release)
+            cp target/release/service flutter/build/macos/Build/Products/Release/RustDesk.app/Contents/MacOS/
+            echo "Apple Silicon cross-build using software codecs" >> "$GITHUB_STEP_SUMMARY"
+          else
+            python3 build.py "${args[@]}"
+          fi
           app=flutter/build/macos/Build/Products/Release/RustDesk.app
           lipo "$app/Contents/MacOS/RustDesk" -verify_arch "$cpu"
           lipo "$app/Contents/MacOS/service" -verify_arch "$cpu"
+          for lib in liblibrustdesk.dylib App.framework/App FlutterMacOS.framework/FlutterMacOS; do
+            lipo "$app/Contents/Frameworks/$lib" -verify_arch "$cpu"
+          done
           mkdir dist
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/$PACKAGE.zip"
 

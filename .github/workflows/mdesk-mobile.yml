@@ -8,6 +8,10 @@ on:
       - "docs/**"
   workflow_dispatch:
     inputs:
+      intel_host:
+        description: Use an Intel Mac for Apple targets if ARM runners are unavailable
+        type: boolean
+        default: false
       platform:
         description: Select mobile targets
         type: choice
@@ -18,8 +22,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: mdesk-mobile-${{ github.ref }}
-  cancel-in-progress: true
+  group: mdesk-mobile-${{ github.ref }}-${{ github.sha }}
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: "3.24.5"
@@ -36,6 +40,7 @@ jobs:
     steps:
       - id: select
         env:
+          INTEL_HOST: ${{ inputs.intel_host || contains(github.event.head_commit.message, '[mdesk-intel]') }}
           PLATFORM: ${{ inputs.platform }}
         run: |
           python3 - <<'PYTHON'
@@ -81,6 +86,10 @@ jobs:
           selection = re.search(r'^MDesk-Mobile: (ios|android|all)$', message, re.MULTILINE)
           platform = os.environ['PLATFORM'] or (selection[1] if selection else 'all')
           included = [r for r in builds if platform == 'all' or r['package'].startswith(platform + '-')]
+          if os.getenv('INTEL_HOST') == 'true':
+              for row in included:
+                  if row['package'].startswith('ios-'):
+                      row['os'] = 'macos-15-intel'
           if not included:
               raise SystemExit('Unknown mobile target')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
@@ -138,7 +147,18 @@ jobs:
 
       - name: Install iOS host dependencies
         if: runner.os == 'macOS'
-        run: brew install nasm yasm
+        run: |
+          if [[ "$(uname -m)" == x86_64 ]]; then
+            brew install yasm
+            # The x86 codec assembler still requires the NASM 2.x CLI.
+            cd "$RUNNER_TEMP"
+            curl -fsSL --retry 3 https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip -o nasm.zip
+            echo '0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm.zip' | shasum -a 256 -c -
+            unzip -q nasm.zip
+            echo "$RUNNER_TEMP/nasm-2.16.03" >> "$GITHUB_PATH"
+          else
+            brew install nasm yasm
+          fi
 
       - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
