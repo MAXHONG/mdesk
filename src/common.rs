@@ -127,7 +127,10 @@ impl Drop for SimpleCallOnReturn {
 fn select_mdesk_namespace() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
-        *config::ORG.write().unwrap_or_else(|e| e.into_inner()) = "com.8aai".to_owned();
+        #[cfg(target_os = "macos")]
+        {
+            *config::ORG.write().unwrap_or_else(|e| e.into_inner()) = "com.8aai".to_owned();
+        }
         *config::APP_NAME.write().unwrap_or_else(|e| e.into_inner()) = "MDesk".to_owned();
         // Public build-time defaults, never credentials. A user's saved
         // configuration has higher priority than DEFAULT_SETTINGS.
