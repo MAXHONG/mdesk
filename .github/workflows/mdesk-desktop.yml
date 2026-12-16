@@ -327,16 +327,26 @@ jobs:
           for lib in liblibrustdesk.dylib App.framework/App FlutterMacOS.framework/FlutterMacOS; do
             lipo "$app/Contents/Frameworks/$lib" -verify_arch "$cpu"
           done
-          # The Rust service is staged after Xcode signs the app. Re-seal
-          # inside out using only ad hoc signatures and the release entitlements.
-          codesign --force --sign - --timestamp=none --options runtime "$app/Contents/MacOS/service"
-          codesign --force --sign - --timestamp=none --options runtime \
+          # These test builds have no Apple Team ID. Use the standard local
+          # development signature after staging the service. Developer ID
+          # distribution requires a separate signed and notarized build.
+          codesign --force --sign - --timestamp=none "$app/Contents/MacOS/service"
+          codesign --force --sign - --timestamp=none \
             --entitlements flutter/macos/Runner/Release.entitlements "$app"
           codesign --verify --deep --strict "$app"
           mkdir dist
           ditto -c -k --sequesterRsrc --keepParent "$app" "dist/$PACKAGE.zip"
           ditto -xk "dist/$PACKAGE.zip" "$RUNNER_TEMP/mdesk-verify"
-          codesign --verify --deep --strict "$RUNNER_TEMP/mdesk-verify/MDesk.app"
+          verified="$RUNNER_TEMP/mdesk-verify/MDesk.app"
+          codesign --verify --deep --strict "$verified"
+          # Structural verification alone cannot catch a dyld launch failure.
+          if [[ "$(uname -m)" == "$cpu" ]]; then
+            paths="$RUNNER_TEMP/mdesk-paths"
+            "$verified/Contents/MacOS/MDesk" --mdesk-check-paths > "$paths"
+            grep -Fxq "$HOME/Library/Preferences/com.8aai.MDesk/MDesk.toml" "$paths"
+            grep -Fxq "/tmp/MDesk-$(id -u)/ipc" "$paths"
+            grep -Fxq '/tmp/MDesk-service/ipc_service' "$paths"
+          fi
 
       - name: Build the Windows folder distribution
         if: runner.os == 'Windows'

@@ -1,6 +1,6 @@
 # MDesk 原生客户端测试版
 
-MDesk 是基于 RustDesk 的非官方自编译版。此分支保留了原版的远程控制授权、加密、权限提醒和用户可见的连接状态。修改日期为 2026 年 12 月 15 日。原版权与 [AGPL-3.0 许可证](../LICENCE) 继续适用。
+MDesk 是基于 RustDesk 的非官方自编译版。此分支保留了原版的远程控制授权、加密、权限提醒和用户可见的连接状态。修改日期为 2026 年 12 月 16 日。原版权与 [AGPL-3.0 许可证](../LICENCE) 继续适用。
 
 ## 下载与核对
 
@@ -15,6 +15,8 @@ MDesk 是基于 RustDesk 的非官方自编译版。此分支保留了原版的�
 请在独立的测试设备或系统环境中验证。应用展示名称已标明 MDesk，在 Windows、Linux 和 Android 上，部分系统标识、服务、配置路径和 URL 协议仍与 RustDesk 共用。不要在运行中的官方版上直接覆盖安装，也不要为安装测试包关闭系统安全功能。仓库不含完整 Web 会话运行时代码，未生成浏览器客户端。
 
 ## macOS 双开测试
+
+Mac 本地测试版使用临时签名。提交 `6539f00` 的原始 Actions 包在没有 Apple Team ID 的情况下启用了强化运行时，可能在启动时加载 Flutter 框架失败。请使用修复后的打包流程。测试包通过签名结构验证后，架构匹配的构建机还会运行路径检查，验证启动时能加载框架且不会选用官方版的配置路径。交叉编译包需要在目标设备补做启动检查。对外发行请使用独立的 Developer ID 签名和公证流程。
 
 只使用解压后名为 `MDesk.app` 的新包。早期 `RustDesk.app` 包仍会与原版共享数据。新版本的 Bundle ID 为 `com.8aai.mdesk`，协议是 `mdesk://`，配置保存在 `~/Library/Preferences/com.8aai.MDesk/`，日志位于 `~/Library/Logs/MDesk/`。启动前可运行 `MDesk.app/Contents/MacOS/MDesk --mdesk-check-paths` 检查配置路径与两种 IPC 路径。只使用用户目录下的 GUI，不用安装系统后台服务。
 
