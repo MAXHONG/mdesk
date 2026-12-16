@@ -23,8 +23,12 @@ cleanup() {
 trap cleanup EXIT
 
 printf '%s' "$CERT_P12" | base64 -D > "$tmp/identity.p12"
-printf '%s' "$NOTARY_P8" | base64 -D > "$tmp/key.p8"
+api_key="$tmp/AuthKey_${NOTARY_KEY_ID}.p8"
+printf '%s' "$NOTARY_P8" | base64 -D > "$api_key"
 unset CERT_P12 NOTARY_P8
+xcrun notarytool --version
+auth=(--key "$api_key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER")
+xcrun notarytool history "${auth[@]}" --output-format json >/dev/null
 password=$(openssl rand -hex 32)
 security create-keychain -p "$password" "$keychain"
 security set-keychain-settings -lut 7800 "$keychain"
@@ -34,7 +38,7 @@ unset CERT_PASSWORD
 rm "$tmp/identity.p12"
 security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
 unset password
-security list-keychains -d user -s "$keychain"
+security list-keychains -d user -s "$keychain" "${original[@]}"
 identity=$(security find-identity -v -p codesigning "$keychain" | awk '/"Developer ID Application: / {print $2}')
 [[ "$identity" =~ ^[0-9A-Fa-f]{40}$ ]] || { echo 'Expected one valid Developer ID Application identity'; exit 1; }
 
@@ -53,9 +57,10 @@ for arch in arm64 x64; do
   codesign --verify --strict --deep "$app"
   bash .github/scripts/sign-macos-app.sh "$app" "$identity" flutter/macos/Runner/Release.entitlements
 
-  ditto -c -k --sequesterRsrc --keepParent "$app" "$dir/submit.zip"
-  xcrun notarytool submit "$dir/submit.zip" --key "$tmp/key.p8" --key-id "$NOTARY_KEY_ID" \
-    --issuer "$NOTARY_ISSUER" --wait --timeout 45m --output-format json > "$dir/result.json"
+  ditto -c -k --sequesterRsrc --keepParent "$app" "$tmp/$name"
+  echo "Submitting $name to Apple"
+  xcrun notarytool submit "$tmp/$name" "${auth[@]}" --no-s3-acceleration \
+    --wait --timeout 45m --output-format json > "$dir/result.json"
   status=$(plutil -extract status raw "$dir/result.json")
   if [[ "$status" != Accepted ]]; then
     echo "::error::Apple returned $status for $arch. Check the team's notarization history."

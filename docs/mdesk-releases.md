@@ -42,3 +42,5 @@ spctl --assess --type execute --verbose MDesk.app
 如果已经有同一提交的两次完整、成功构建，可以单独更新 `.github/mdesk/reuse-builds.json`。其中 `desktop`、`mobile` 是两次 Actions 运行编号，`archives` 固定十个原始 Actions ZIP 的 SHA-256。必须先确认这些包可以公开且未内置任何私人配置。推送到 `feature/mdesk-1.0` 时会按清单核对，不会自动选择最近一次构建。直接用标签发布无需修改这个文件。
 
 清单中的 `tag_target` 取 `release-commit`。发布标签指向当前提交，附件中的源码包与安装包按 `source` 对应到实际编译提交。两者之间只允许发布清单、工作流、发布工具和发布文档的差异。客户端代码或子模块变更需要构建新版本。
+
+修正发布脚本后，如需对同一批构建重试，请先确认没有同名标签或草稿。可在同一提交中递增清单中的 `attempt` 触发一次新运行。该数字仅用于记录重试，不改变版本号或构建摘要。

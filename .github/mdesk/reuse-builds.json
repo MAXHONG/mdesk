@@ -1,5 +1,6 @@
 {
   "version": "1.0.0-preview.2",
+  "attempt": 2,
   "tag_target": "release-commit",
   "source": "cd3e7b5b47fc9313f6264bb520f6723fdb573343",
   "desktop": 49732067567,
