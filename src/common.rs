@@ -124,17 +124,31 @@ impl Drop for SimpleCallOnReturn {
 /// library: a later call swaps Poly1305 under a computation another thread is in the middle of.
 // Both Flutter entrypoints and the standalone service must select the same
 // namespace before the first lazy Config, log or IPC lookup.
-#[cfg(target_os = "macos")]
 fn select_mdesk_namespace() {
     static INIT: std::sync::Once = std::sync::Once::new();
     INIT.call_once(|| {
         *config::ORG.write().unwrap_or_else(|e| e.into_inner()) = "com.8aai".to_owned();
         *config::APP_NAME.write().unwrap_or_else(|e| e.into_inner()) = "MDesk".to_owned();
+        // Public build-time defaults, never credentials. A user's saved
+        // configuration has higher priority than DEFAULT_SETTINGS.
+        let host = option_env!("MDESK_ID_SERVER").unwrap_or("").trim();
+        let key = option_env!("MDESK_SERVER_PUBLIC_KEY").unwrap_or("").trim();
+        let relay = option_env!("MDESK_RELAY_SERVER").unwrap_or("").trim();
+        if !host.is_empty() && get_rs_pk(key).is_some() {
+            let mut defaults = config::DEFAULT_SETTINGS.write().unwrap_or_else(|e| e.into_inner());
+            defaults.insert("custom-rendezvous-server".into(), host.into());
+            defaults.insert("key".into(), key.into());
+            if !relay.is_empty() {
+                defaults.insert("relay-server".into(), relay.into());
+            }
+            if option_env!("MDESK_TRANSPORT") == Some("tcp") {
+                defaults.insert("disable-udp".into(), "Y".into());
+            }
+        }
     });
 }
 
 pub fn init_sodium() {
-    #[cfg(target_os = "macos")]
     select_mdesk_namespace();
     if hbb_common::sodiumoxide::init().is_err() {
         log::error!("Failed to initialize libsodium");
@@ -2326,6 +2340,26 @@ async fn secure_tcp_impl(conn: &mut Stream, key: &str, log_on_success: bool) -> 
 /// when the server sent something else first, nothing parseable, or closed: `secure_tcp`
 /// tolerates that for servers from before the exchange, `secure_tcp_required` does not.
 async fn key_exchange(conn: &mut Stream, key: &str, log_on_success: bool) -> ResultType<bool> {
+    key_exchange_bound(conn, key, log_on_success, &mut None).await
+}
+
+pub(crate) async fn registration_exchange(
+    conn: &mut Stream,
+    key: &str,
+) -> ResultType<Option<crate::mdesk_registration::RegistrationBinding>> {
+    let mut binding = None;
+    if !use_ws() {
+        key_exchange_bound(conn, key, true, &mut binding).await?;
+    }
+    Ok(binding)
+}
+
+async fn key_exchange_bound(
+    conn: &mut Stream,
+    key: &str,
+    log_on_success: bool,
+    binding: &mut Option<crate::mdesk_registration::RegistrationBinding>,
+) -> ResultType<bool> {
     let rs_pk = get_rs_pk(key);
     let Some(rs_pk) = rs_pk else {
         bail!("Handshake failed: invalid public key from rendezvous server");
@@ -2345,6 +2379,7 @@ async fn key_exchange(conn: &mut Stream, key: &str, log_on_success: bool) -> Res
                         // The signed X25519 high bit marks servers that sign their parameters.
                         // X25519 ignores that bit, so old clients use the key unchanged; keep
                         // the bytes as signed, since the transcript and KxParams carry them so.
+                        let mut sign_device = false;
                         if their_pk_b[31] & 0x80 != 0 || !ex.signed_params.is_empty() {
                             let params = sign::verify(&ex.signed_params, &rs_pk)
                                 .ok()
@@ -2359,6 +2394,7 @@ async fn key_exchange(conn: &mut Stream, key: &str, log_on_success: bool) -> Res
                             if params.pk[..] != their_pk_b[..] || params.version != ex.version {
                                 bail!("Key exchange version or public key does not match its signature");
                             }
+                            sign_device = crate::mdesk_registration::advertised(&params);
                         }
                         let (asymmetric_value, symmetric_value, key) =
                             create_symmetric_key_msg(their_pk_b);
@@ -2380,6 +2416,11 @@ async fn key_exchange(conn: &mut Stream, key: &str, log_on_success: bool) -> Res
                                 picked,
                             },
                         )?;
+                        if sign_device && picked == 1 {
+                            *binding = Some(crate::mdesk_registration::RegistrationBinding::new(
+                                their_pk_b, &asymmetric_value,
+                            )?);
+                        }
                         if log_on_success {
                             log::info!("Connection secured");
                         }
@@ -2529,7 +2570,6 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
 }
 
 pub fn load_custom_client() {
-    #[cfg(target_os = "macos")]
     select_mdesk_namespace();
     #[cfg(debug_assertions)]
     if let Ok(data) = std::fs::read_to_string("./custom.txt") {

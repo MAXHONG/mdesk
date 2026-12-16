@@ -1,3 +1,7 @@
+# MDesk 1.0 preview
+
+An independent AGPL-3.0 fork. See [MDesk configuration, source and build notes](docs/mdesk-1.0.md). Upstream reference material follows.
+
 <p align="center">
   <img src="res/logo-header.svg" alt="RustDesk - Your remote desktop"><br>
   <a href="#raw-steps-to-build">Build</a> •

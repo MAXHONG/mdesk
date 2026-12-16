@@ -87,7 +87,15 @@ class _DesktopHomePageState extends State<DesktopHomePage>
         ),
       Align(
         alignment: Alignment.center,
-        child: loadLogo(),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 12, bottom: 5),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            Image.asset('assets/mdesk.png', width: 40, height: 40),
+            const SizedBox(width: 8),
+            const Text('MDesk', style: TextStyle(
+                fontSize: 25, fontWeight: FontWeight.w700, letterSpacing: -0.8)),
+          ]),
+        ),
       ),
       Text(
         translate('mdesk-build'),

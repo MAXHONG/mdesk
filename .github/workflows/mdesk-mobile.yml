@@ -2,7 +2,7 @@ name: MDesk mobile test builds
 
 on:
   push:
-    branches: [feature/mdesk-builds]
+    branches: [feature/mdesk-builds, feature/mdesk-1.0]
     paths-ignore:
       - ".github/workflows/mdesk-desktop.yml"
       - "docs/**"
@@ -115,6 +115,10 @@ jobs:
       run:
         shell: bash
     env:
+      MDESK_ID_SERVER: ${{ vars.MDESK_ID_SERVER }}
+      MDESK_SERVER_PUBLIC_KEY: ${{ vars.MDESK_SERVER_PUBLIC_KEY }}
+      MDESK_RELAY_SERVER: ${{ vars.MDESK_RELAY_SERVER }}
+      MDESK_TRANSPORT: ${{ vars.MDESK_TRANSPORT }}
       PACKAGE: mdesk-${{ matrix.package }}
       TARGET: ${{ matrix.target }}
     steps:
@@ -172,6 +176,15 @@ jobs:
         run: |
           sdk="$(dirname "$(dirname "$(command -v flutter)")")"
           git -C "$sdk" apply "$GITHUB_WORKSPACE/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
+          dart flutter/test/mdesk/destinations_test.dart
+          dart tool/mdesk_assets.dart
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("flutter/lib/common.dart")
+          p.write_text(p.read_text(encoding="utf-8").replace(
+              "MAXHONG/mdesk/tree/feature/mdesk-1.0", "MAXHONG/mdesk/tree/" + os.environ["GITHUB_SHA"]),
+              encoding="utf-8")
+          PY
           cd flutter
           flutter pub get --enforce-lockfile
 
@@ -243,6 +256,7 @@ jobs:
       - name: Record source revision and checksums
         run: |
           cp LICENCE dist/
+          cp docs/mdesk-1.0.md dist/MDesk.md
           cd dist
           printf '%s/tree/%s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" "$GITHUB_SHA" > SOURCE.txt
           shasum -a 256 "$PACKAGE".* | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"

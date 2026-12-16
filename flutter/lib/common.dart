@@ -2608,7 +2608,8 @@ connectMainDesktop(String id,
 /// If [isTcpTunneling], starts a session only for tcp tunneling.
 /// If [isRDP], starts a session only for rdp.
 connect(BuildContext context, String id,
-    {bool isFileTransfer = false,
+    {String? displayId,
+    bool isFileTransfer = false,
     bool isViewCamera = false,
     bool isTerminal = false,
     bool isTcpTunneling = false,
@@ -2623,11 +2624,11 @@ connect(BuildContext context, String id,
     try {
       if (Get.isRegistered<IDTextEditingController>()) {
         final idController = Get.find<IDTextEditingController>();
-        idController.text = formatID(id);
+        idController.text = formatID(displayId ?? id);
       }
       if (Get.isRegistered<TextEditingController>()) {
         final fieldTextEditingController = Get.find<TextEditingController>();
-        fieldTextEditingController.text = formatID(id);
+        fieldTextEditingController.text = formatID(displayId ?? id);
       }
     } catch (_) {}
   }
@@ -4258,7 +4259,7 @@ List<String> getPrinterNames() {
 }
 
 const String mdeskSourceUrl =
-    'https://github.com/MAXHONG/mdesk/tree/feature/mdesk-builds';
+    'https://github.com/MAXHONG/mdesk/tree/feature/mdesk-1.0';
 
 String _appName = '';
 String get appName {

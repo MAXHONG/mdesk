@@ -2,7 +2,7 @@ name: MDesk desktop test builds
 
 on:
   push:
-    branches: [feature/mdesk-builds]
+    branches: [feature/mdesk-builds, feature/mdesk-1.0]
     paths-ignore:
       - ".github/workflows/mdesk-mobile.yml"
       - "docs/**"
@@ -85,6 +85,10 @@ jobs:
       CARGO_BUILD_JOBS: "3"
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
       ARCH: ${{ matrix.arch }}
+      MDESK_ID_SERVER: ${{ vars.MDESK_ID_SERVER }}
+      MDESK_SERVER_PUBLIC_KEY: ${{ vars.MDESK_SERVER_PUBLIC_KEY }}
+      MDESK_RELAY_SERVER: ${{ vars.MDESK_RELAY_SERVER }}
+      MDESK_TRANSPORT: ${{ vars.MDESK_TRANSPORT }}
       PACKAGE: mdesk-${{ matrix.platform }}-${{ matrix.arch }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
@@ -222,6 +226,15 @@ jobs:
             SDK="$(dirname "$(dirname "$(command -v flutter)")")"
             git -C "$SDK" apply "$PWD/.github/patches/flutter_3.24.4_dropdown_menu_enableFilter.diff"
           fi
+          dart flutter/test/mdesk/destinations_test.dart
+          dart tool/mdesk_assets.dart
+          python3 - <<'PY'
+          import os, pathlib
+          p = pathlib.Path("flutter/lib/common.dart")
+          p.write_text(p.read_text(encoding="utf-8").replace(
+              "MAXHONG/mdesk/tree/feature/mdesk-1.0", "MAXHONG/mdesk/tree/" + os.environ["GITHUB_SHA"]),
+              encoding="utf-8")
+          PY
           cd flutter
           flutter pub get --enforce-lockfile
 
@@ -288,6 +301,8 @@ jobs:
           test -x "$app/rustdesk"
           test -s "$app/lib/librustdesk.so"
           test -s "$app/lib/libapp.so"
+          export app
+          bash tool/mdesk_deb.sh
 
       - name: Build and archive the macOS application
         if: runner.os == 'macOS'
@@ -361,6 +376,7 @@ jobs:
             if (!(Test-Path "$folder/$file" -PathType Leaf)) { throw "Missing $file" }
           }
           New-Item -ItemType Directory dist | Out-Null
+          Rename-Item "$folder/rustdesk.exe" "MDesk.exe"
           Compress-Archive -Path "$folder/*" -DestinationPath "dist/$env:PACKAGE.zip"
 
       - name: Record source revision and checksums
@@ -371,6 +387,7 @@ jobs:
           out = pathlib.Path("dist")
           package, = out.iterdir()
           shutil.copyfile("LICENCE", out / "LICENCE")
+          shutil.copyfile("docs/mdesk-1.0.md", out / "MDesk.md")
           checksum = hashlib.sha256(package.read_bytes()).hexdigest()
           (out / "SHA256SUMS").write_text(f"{checksum}  {package.name}\n", encoding="ascii")
           (out / "SOURCE.txt").write_text(

@@ -298,6 +298,7 @@ async fn wait_for_retry(delay: f32, restarted: tokio::sync::futures::Notified<'_
 
 #[derive(Clone)]
 pub struct RendezvousMediator {
+    binding: Option<crate::mdesk_registration::RegistrationBinding>,
     addr: TargetAddr<'static>,
     host: String,
     host_prefix: String,
@@ -319,7 +320,11 @@ impl RendezvousMediator {
                 sleep(1.).await;
             }
         }
-        crate::hbbs_http::sync::start();
+        // An OSS ID/relay pair has no management API. Only contact one
+        // when the administrator explicitly configured it.
+        if !Config::get_option("api-server").is_empty() {
+            crate::hbbs_http::sync::start();
+        }
         #[cfg(target_os = "windows")]
         if crate::platform::is_installed() && crate::is_server() {
             crate::updater::start_auto_update();
@@ -418,6 +423,7 @@ impl RendezvousMediator {
         log::info!("start udp: {host}");
         let (mut socket, mut addr) = new_udp_for(&host, CONNECT_TIMEOUT).await?;
         let mut rz = Self {
+            binding: None,
             addr: addr.clone(),
             host: host.clone(),
             host_prefix: Self::get_host_prefix(&host),
@@ -640,8 +646,9 @@ impl RendezvousMediator {
         log::info!("start tcp: {}", hbb_common::websocket::check_ws(&host));
         let mut conn = connect_tcp(host.clone(), CONNECT_TIMEOUT).await?;
         let key = crate::get_key(true).await;
-        crate::secure_tcp(&mut conn, &key).await?;
+        let binding = crate::common::registration_exchange(&mut conn, &key).await?;
         let mut rz = Self {
+            binding,
             addr: conn.local_addr().into_target_addr()?,
             host: host.clone(),
             host_prefix: Self::get_host_prefix(&host),
@@ -1313,16 +1320,20 @@ impl RendezvousMediator {
             *LAST_NOT_DEPLOYED_REGISTER.lock().await = None;
         }
         let mut msg_out = Message::new();
-        let pk = Config::get_key_pair().1;
+        let (secret, pk) = Config::get_key_pair();
         let uuid = hbb_common::get_uuid();
         let id = Config::get_id();
-        msg_out.set_register_pk(RegisterPk {
+        let mut record = RegisterPk {
             id,
             uuid: uuid.into(),
             pk: pk.into(),
             no_register_device: Config::no_register_device(),
             ..Default::default()
-        });
+        };
+        if let Some(binding) = &self.binding {
+            binding.attach(&mut record, &secret)?;
+        }
+        msg_out.set_register_pk(record);
         socket.send(&msg_out).await?;
         SENT_REGISTER_PK.store(true, Ordering::SeqCst);
         Ok(())
@@ -1839,6 +1850,7 @@ mod tests {
         let hbbs = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
         let host = hbbs.local_addr().unwrap();
         let mediator = RendezvousMediator {
+            binding: None,
             addr: host.into_target_addr().unwrap(),
             host: host.to_string(),
             host_prefix: String::new(),
@@ -1905,6 +1917,7 @@ mod tests {
     fn relay_request_must_name_a_relay_this_peer_offered() {
         let host: std::net::SocketAddr = "127.0.0.1:21116".parse().unwrap();
         let mediator = RendezvousMediator {
+            binding: None,
             addr: host.into_target_addr().unwrap(),
             host: host.to_string(),
             host_prefix: String::new(),

@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter_hbb/models/peer_model.dart';
 
 import '../../common.dart';
+import '../../mdesk/server_picker.dart';
 import '../../common/widgets/peer_tab_page.dart';
 import '../../common/widgets/autocomplete.dart';
 import '../../consts.dart';
@@ -39,6 +40,7 @@ class ConnectionPage extends StatefulWidget implements PageShape {
 class _ConnectionPageState extends State<ConnectionPage> {
   /// Controller for the id input bar.
   final _idController = IDTextEditingController();
+  late final _mdesk = MDeskChoice();
   final RxBool _idEmpty = true.obs;
 
   final FocusNode _idFocusNode = FocusNode();
@@ -67,7 +69,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
     if (_idController.text.isEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         final lastRemoteId = await bind.mainGetLastRemoteId();
-        if (lastRemoteId != _idController.id) {
+        if (mounted && _idController.id.isEmpty && lastRemoteId.isNotEmpty) {
           setState(() {
             _idController.id = lastRemoteId;
           });
@@ -86,6 +88,17 @@ class _ConnectionPageState extends State<ConnectionPage> {
             delegate: SliverChildListDelegate([
           if (!bind.isCustomClient() && !isIOS)
             Obx(() => _buildUpdateUI(stateGlobal.updateUrl.value)),
+          Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              constraints: kMobilePageConstraints,
+              child: MDeskServerPicker(
+                choice: _mdesk,
+                input: _idController,
+                onChange: () => setState(() {}),
+              ),
+            ),
+          ),
           _buildRemoteIDTextField(),
         ])),
         SliverFillRemaining(
@@ -100,7 +113,7 @@ class _ConnectionPageState extends State<ConnectionPage> {
   /// Connects to the selected peer.
   void onConnect() {
     var id = _idController.id;
-    connect(context, id);
+    connect(context, _mdesk.destination(id), displayId: id);
   }
 
   void onFocusChanged() {
