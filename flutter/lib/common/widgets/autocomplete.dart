@@ -25,8 +25,8 @@ List<Peer> mergeAutocompletePeers({
     final existingPeer = combinedPeers[peer.id];
     if (existingPeer == null) {
       combinedPeers[peer.id] = Peer.copy(peer);
-    } else if (peer.online) {
-      existingPeer.online = true;
+    } else if (peer.online || existingPeer.onlineState == null) {
+      existingPeer.onlineState = peer.onlineState;
     }
   }
 
@@ -49,29 +49,6 @@ List<Peer> mergeAutocompletePeers({
   }
 
   return combinedPeers.values.toList(growable: false);
-}
-
-@visibleForTesting
-bool updateAutocompletePeerOnlineStates(
-  List<Peer> peers, {
-  required Set<String> onlines,
-  required Set<String> offlines,
-}) {
-  var changed = false;
-  for (final peer in peers) {
-    if (onlines.contains(peer.id)) {
-      if (!peer.online) {
-        peer.online = true;
-        changed = true;
-      }
-    } else if (offlines.contains(peer.id)) {
-      if (peer.online) {
-        peer.online = false;
-        changed = true;
-      }
-    }
-  }
-  return changed;
 }
 
 @visibleForTesting
@@ -105,6 +82,7 @@ class AllPeersLoader {
   List<Peer> _lastQueryOnlineOptions = const [];
   Set<String> _lastOnlineIds = {};
   Set<String> _lastOfflineIds = {};
+  Set<String> _lastUnknownIds = {};
   final Future<void> Function(List<String> ids) _queryOnlines;
   final Duration _queryOnlineDebounce;
   void Function(VoidCallback)? _setState;
@@ -197,8 +175,9 @@ class AllPeersLoader {
     if (_isCleared) {
       return;
     }
-    _lastOnlineIds = _splitPeerIds(evt['onlines']);
-    _lastOfflineIds = _splitPeerIds(evt['offlines']);
+    _lastOnlineIds = onlineEventIds(evt['onlines']);
+    _lastOfflineIds = onlineEventIds(evt['offlines']);
+    _lastUnknownIds = onlineEventIds(evt['unknowns']);
     final peersChanged = _applyLastOnlineState(peers);
     final optionsChanged = _applyLastOnlineState(_lastQueryOnlineOptions);
     if (peersChanged || optionsChanged) {
@@ -219,18 +198,12 @@ class AllPeersLoader {
   }
 
   bool _applyLastOnlineState(List<Peer> peers) {
-    return updateAutocompletePeerOnlineStates(
+    return applyPeerOnlineStates(
       peers,
       onlines: _lastOnlineIds,
       offlines: _lastOfflineIds,
+      unknowns: _lastUnknownIds,
     );
-  }
-
-  Set<String> _splitPeerIds(dynamic ids) {
-    if (ids is! String || ids.isEmpty) {
-      return {};
-    }
-    return ids.split(',').where((id) => id.isNotEmpty).toSet();
   }
 
   void queryOnlines(Iterable<Peer> options) {
@@ -354,7 +327,7 @@ class AutocompletePeerTileState extends State<AutocompletePeerTile> {
                                                       EdgeInsets.only(top: 2),
                                                   child: Row(children: [
                                                     getOnline(
-                                                        8, widget.peer.online),
+                                                        8, widget.peer.onlineState),
                                                     Expanded(
                                                         child: Text(
                                                       widget.peer.alias.isEmpty

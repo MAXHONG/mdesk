@@ -30,6 +30,21 @@ Peer _peer({
 }
 
 void main() {
+  test('history and autocomplete distinguish namespaces and unknown status', () {
+    final local = _peer(id: '123456');
+    final other = _peer(id: '123456@other.example:21116');
+    final peers = [local, other];
+    expect(applyPeerOnlineStates(peers,
+        onlines: {other.id}, offlines: {local.id}), isTrue);
+    expect(other.onlineState, isTrue);
+    expect(local.onlineState, isFalse);
+    expect(applyPeerOnlineStates(peers,
+        onlines: {}, offlines: {}, unknowns: {other.id}), isTrue);
+    expect(Peer.copy(other).onlineState, isNull);
+    expect(local.onlineState, isFalse);
+    expect(onlineEventIds(null), isEmpty);
+  });
+
   test('merged autocomplete peers keep address book metadata and online state',
       () {
     final peers = mergeAutocompletePeers(

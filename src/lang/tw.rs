@@ -2,6 +2,9 @@ lazy_static::lazy_static! {
 pub static ref T: std::collections::HashMap<&'static str, &'static str> =
     [
         ("Status", "狀態"),
+        ("Online", "線上"),
+        ("Offline", "離線"),
+        ("Status unavailable", "暫時無法取得上線狀態"),
         ("Your Desktop", "您的桌面"),
         ("desk_tip", "您可以透過此 ID 及密碼存取您的桌面"),
         ("Password", "密碼"),
