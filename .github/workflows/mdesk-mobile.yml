@@ -1,9 +1,20 @@
 name: MDesk mobile test builds
 
 on:
+  workflow_call:
+    inputs:
+      release_bundle:
+        type: boolean
+        default: false
+      intel_host:
+        type: boolean
+        default: false
   push:
     branches: [feature/mdesk-builds, feature/mdesk-1.0]
     paths-ignore:
+      - ".github/mdesk/**"
+      - ".github/workflows/mdesk-release.yml"
+      - ".github/scripts/mdesk_release.py"
       - ".github/workflows/mdesk-desktop.yml"
       - "docs/**"
   workflow_dispatch:
@@ -34,13 +45,14 @@ env:
 
 jobs:
   targets:
-    if: ${{ !contains(github.event.head_commit.message, '[desktop only]') }}
+    if: ${{ inputs.release_bundle || (!contains(github.event.head_commit.message, '[release only]') && !contains(github.event.head_commit.message, '[desktop only]')) }}
     runs-on: ubuntu-22.04
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - id: select
         env:
+          RELEASE_BUNDLE: ${{ inputs.release_bundle }}
           INTEL_HOST: ${{ inputs.intel_host || contains(github.event.head_commit.message, '[mdesk-intel]') }}
           PLATFORM: ${{ inputs.platform }}
         run: |
@@ -84,6 +96,8 @@ jobs:
           ]
           event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
           message = (event.get('head_commit') or {}).get('message', '')
+          if os.getenv('RELEASE_BUNDLE') == 'true':
+              message = ''
           selection = re.search(r'^MDesk-Mobile: (ios|android|all)$', message, re.MULTILINE)
           platform = os.environ['PLATFORM'] or (selection[1] if selection else 'all')
           included = [r for r in builds if platform == 'all' or r['package'].startswith(platform + '-')]
@@ -98,13 +112,16 @@ jobs:
           PYTHON
 
   bridge:
-    if: ${{ !contains(github.event.head_commit.message, '[desktop only]') }}
+    if: ${{ !inputs.release_bundle && !contains(github.event.head_commit.message, '[release only]') && !contains(github.event.head_commit.message, '[desktop only]') }}
     uses: ./.github/workflows/bridge.yml
     with:
       use-cache: false
 
   mobile:
     needs: [bridge, targets]
+    if: >-
+      !cancelled() && needs.targets.result == 'success' &&
+      (needs.bridge.result == 'success' || (inputs.release_bundle && needs.bridge.result == 'skipped'))
     name: ${{ matrix.package }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 150
@@ -115,10 +132,10 @@ jobs:
       run:
         shell: bash
     env:
-      MDESK_ID_SERVER: ${{ vars.MDESK_ID_SERVER }}
-      MDESK_SERVER_PUBLIC_KEY: ${{ vars.MDESK_SERVER_PUBLIC_KEY }}
-      MDESK_RELAY_SERVER: ${{ vars.MDESK_RELAY_SERVER }}
-      MDESK_TRANSPORT: ${{ vars.MDESK_TRANSPORT }}
+      MDESK_ID_SERVER: ${{ !inputs.release_bundle && vars.MDESK_ID_SERVER || '' }}
+      MDESK_SERVER_PUBLIC_KEY: ${{ !inputs.release_bundle && vars.MDESK_SERVER_PUBLIC_KEY || '' }}
+      MDESK_RELAY_SERVER: ${{ !inputs.release_bundle && vars.MDESK_RELAY_SERVER || '' }}
+      MDESK_TRANSPORT: ${{ !inputs.release_bundle && vars.MDESK_TRANSPORT || '' }}
       PACKAGE: mdesk-${{ matrix.package }}
       TARGET: ${{ matrix.target }}
     steps:

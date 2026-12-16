@@ -1,0 +1,18 @@
+{
+  "version": "1.0.0-preview.1",
+  "source": "cd3e7b5b47fc9313f6264bb520f6723fdb573343",
+  "desktop": 49732067567,
+  "mobile": 49732067511,
+  "archives": {
+    "mdesk-android-arm64-v8a-debug-signed": "sha256:f5e8e8c8372ad7e58a6d1a008de6ac50310f67d7b25465953fc1af74b82d907d",
+    "mdesk-android-armeabi-v7a-debug-signed": "sha256:49b840ca7909bc0184abef07861bada3920f53ff5be39b3529c1eb5077a9c117",
+    "mdesk-android-x86_64-debug-signed": "sha256:fc48cf2ebfdc5b35e03b57ed5a933fab9a2f87b1f7e61991349a0d1f32e90649",
+    "mdesk-ios-arm64-unsigned": "sha256:edfbe251e335896a6d2bb95661b3d5fd868203853e19b34a149a82c588c0586c",
+    "mdesk-linux-arm64": "sha256:22fd32b847b78cbc0d170c73c6ff2db1fb81bcdf0ddffda576a35d647311be13",
+    "mdesk-linux-x64": "sha256:0ed82c35d9acd0fe38c9877a56601ae7b5df3c33644b02a4a13f72169135c4d6",
+    "mdesk-macos-arm64": "sha256:626d90fcd4a2939d754a70436a46fe2707ccb5365b226ad02860fa7b97550cce",
+    "mdesk-macos-x64": "sha256:06be6e42bbd0f3903da300a7b3ec14677902ee9323a31ac074a8ea5e311003c6",
+    "mdesk-windows-arm64": "sha256:2d0780af26ed3a4bbda736bc1c571a40d9632c69f446598e8ce3dbf29b40b0b7",
+    "mdesk-windows-x64": "sha256:b3addbdcabc99fcf5761cffbbbb10f1a398eb30c84eb520a426852f4c3a51f42"
+  }
+}

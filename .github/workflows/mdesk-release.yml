@@ -1,0 +1,155 @@
+name: MDesk release
+
+on:
+  push:
+    tags: ['mdesk-v*']
+    branches: [feature/mdesk-1.0]
+    # Publishing already reviewed builds requires their explicit digest list.
+    paths: ['.github/mdesk/reuse-builds.json']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mdesk-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'MAXHONG/mdesk' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    outputs:
+      source: ${{ steps.plan.outputs.source }}
+      tag: ${{ steps.plan.outputs.tag }}
+      reuse: ${{ steps.plan.outputs.reuse }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: python3 .github/scripts/mdesk_release.py plan
+
+  bridge:
+    needs: plan
+    if: needs.plan.outputs.reuse == 'false'
+    uses: ./.github/workflows/bridge.yml
+    with:
+      use-cache: false
+
+  desktop:
+    needs: bridge
+    uses: ./.github/workflows/mdesk-desktop.yml
+    with:
+      intel_host: true
+      release_bundle: true
+
+  mobile:
+    needs: bridge
+    uses: ./.github/workflows/mdesk-mobile.yml
+    with:
+      intel_host: true
+      release_bundle: true
+
+  prepare:
+    needs: [plan, desktop, mobile]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      (needs.plan.outputs.reuse == 'true' ||
+      (needs.desktop.result == 'success' && needs.mobile.result == 'success'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact: ${{ steps.stage.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          ref: ${{ needs.plan.outputs.source }}
+          path: selected-source
+          submodules: recursive
+          persist-credentials: false
+      - name: Check the source, ten packages and their build digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ needs.plan.outputs.source }}
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: python3 .github/scripts/mdesk_release.py package
+      - id: stage
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: reviewed-release-${{ github.run_attempt }}
+          path: staging/
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    needs: [plan, prepare]
+    if: >-
+      !cancelled() && needs.plan.result == 'success' && needs.prepare.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact }}
+          merge-multiple: true
+          path: staging
+      - name: Publish a new release after verifying the draft assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.plan.outputs.tag }}
+          SOURCE: ${{ needs.plan.outputs.source }}
+          REUSE: ${{ needs.plan.outputs.reuse }}
+        run: |
+          set -euo pipefail
+          cd staging/assets
+          sha256sum --strict --check SHA256SUMS
+          test "$(find . -type f | wc -l)" -eq 13
+          version="${TAG#mdesk-v}"
+          options=(--title "MDesk $version" --notes-file ../notes.md --draft --target "$SOURCE")
+          if [[ "$REUSE" == false ]]; then options+=(--verify-tag); fi
+          if [[ "$version" == *-* ]]; then options+=(--prerelease --latest=false); fi
+
+          # Never replace another release, public asset or tag.
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::This version already exists. Review it before choosing a new tag."
+            exit 1
+          fi
+          ref=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$TAG" --jq ".[] | select(.ref == \"refs/tags/$TAG\") | .ref")
+          if [[ "$REUSE" == true ]]; then
+            test -z "$ref"
+          else
+            test "$ref" = "refs/tags/$TAG"
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$SOURCE"
+          fi
+
+          gh release create "$TAG" "${options[@]}" ./*
+          gh release view "$TAG" --json databaseId,isDraft,tagName,targetCommitish > ../draft.json
+          draft_id=$(jq -er --arg tag "$TAG" --arg sha "$SOURCE" \
+            'select(.isDraft and .tagName == $tag and .targetCommitish == $sha) | .databaseId' ../draft.json)
+          gh api "repos/$GH_REPO/releases/$draft_id/assets?per_page=100" > ../uploaded.json
+          python3 - <<'PY'
+          import hashlib, json, pathlib
+          files = {p.name: "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest()
+                   for p in pathlib.Path(".").iterdir() if p.is_file()}
+          assets = json.loads(pathlib.Path("../uploaded.json").read_text())
+          if len(assets) != len(files) or any(
+              a["state"] != "uploaded" or a["name"] not in files or
+              a.get("digest") != files[a["name"]] for a in assets
+          ):
+              raise SystemExit("Release asset verification failed. Draft retained.")
+          PY
+          gh release edit "$TAG" --draft=false
+          gh release view "$TAG" --json url --jq '.url' >> "$GITHUB_STEP_SUMMARY"

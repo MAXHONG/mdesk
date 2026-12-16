@@ -1,9 +1,20 @@
 name: MDesk desktop test builds
 
 on:
+  workflow_call:
+    inputs:
+      release_bundle:
+        type: boolean
+        default: false
+      intel_host:
+        type: boolean
+        default: false
   push:
     branches: [feature/mdesk-builds, feature/mdesk-1.0]
     paths-ignore:
+      - ".github/mdesk/**"
+      - ".github/workflows/mdesk-release.yml"
+      - ".github/scripts/mdesk_release.py"
       - ".github/workflows/mdesk-mobile.yml"
       - "docs/**"
       - "flutter/ios/**"
@@ -27,12 +38,14 @@ concurrency:
 
 jobs:
   targets:
+    if: ${{ inputs.release_bundle || (!contains(github.event.head_commit.message, '[release only]')) }}
     runs-on: ubuntu-22.04
     outputs:
       matrix: ${{ steps.select.outputs.matrix }}
     steps:
       - id: select
         env:
+          RELEASE_BUNDLE: ${{ inputs.release_bundle }}
           INTEL_HOST: ${{ inputs.intel_host || contains(github.event.head_commit.message, '[mdesk-intel]') }}
           TARGETS: ${{ inputs.targets }}
         run: |
@@ -55,6 +68,8 @@ jobs:
               available['macos-arm64']['os'] = 'macos-15-intel'
           event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text())
           message = (event.get('head_commit') or {}).get('message', '')
+          if os.getenv('RELEASE_BUNDLE') == 'true':
+              message = ''
           selection = re.search(r'^MDesk-Desktop: (.+)$', message, re.MULTILINE)
           requested = os.environ['TARGETS'] or (selection[1] if selection else '')
           targets = list(dict.fromkeys(requested.split())) or list(available)
@@ -66,6 +81,7 @@ jobs:
           PYTHON
 
   bridge:
+    if: ${{ !inputs.release_bundle && !contains(github.event.head_commit.message, '[release only]') }}
     uses: ./.github/workflows/bridge.yml
     with:
       use-cache: false
@@ -73,6 +89,9 @@ jobs:
   desktop:
     name: ${{ matrix.platform }} / ${{ matrix.arch }}
     needs: [bridge, targets]
+    if: >-
+      !cancelled() && needs.targets.result == 'success' &&
+      (needs.bridge.result == 'success' || (inputs.release_bundle && needs.bridge.result == 'skipped'))
     runs-on: ${{ matrix.os }}
     timeout-minutes: 240
     strategy:
@@ -85,10 +104,10 @@ jobs:
       CARGO_BUILD_JOBS: "3"
       CMAKE_POLICY_VERSION_MINIMUM: "3.5"
       ARCH: ${{ matrix.arch }}
-      MDESK_ID_SERVER: ${{ vars.MDESK_ID_SERVER }}
-      MDESK_SERVER_PUBLIC_KEY: ${{ vars.MDESK_SERVER_PUBLIC_KEY }}
-      MDESK_RELAY_SERVER: ${{ vars.MDESK_RELAY_SERVER }}
-      MDESK_TRANSPORT: ${{ vars.MDESK_TRANSPORT }}
+      MDESK_ID_SERVER: ${{ !inputs.release_bundle && vars.MDESK_ID_SERVER || '' }}
+      MDESK_SERVER_PUBLIC_KEY: ${{ !inputs.release_bundle && vars.MDESK_SERVER_PUBLIC_KEY || '' }}
+      MDESK_RELAY_SERVER: ${{ !inputs.release_bundle && vars.MDESK_RELAY_SERVER || '' }}
+      MDESK_TRANSPORT: ${{ !inputs.release_bundle && vars.MDESK_TRANSPORT || '' }}
       PACKAGE: mdesk-${{ matrix.platform }}-${{ matrix.arch }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
