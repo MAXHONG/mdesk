@@ -110,7 +110,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.plan.outputs.tag }}
-          SOURCE: ${{ needs.plan.outputs.source }}
+          RELEASE_COMMIT: ${{ github.sha }}
           REUSE: ${{ needs.plan.outputs.reuse }}
         run: |
           set -euo pipefail
@@ -118,7 +118,7 @@ jobs:
           sha256sum --strict --check SHA256SUMS
           test "$(find . -type f | wc -l)" -eq 13
           version="${TAG#mdesk-v}"
-          options=(--title "MDesk $version" --notes-file ../notes.md --draft --target "$SOURCE")
+          options=(--title "MDesk $version" --notes-file ../notes.md --draft --target "$RELEASE_COMMIT")
           if [[ "$REUSE" == false ]]; then options+=(--verify-tag); fi
           if [[ "$version" == *-* ]]; then options+=(--prerelease --latest=false); fi
 
@@ -132,12 +132,12 @@ jobs:
             test -z "$ref"
           else
             test "$ref" = "refs/tags/$TAG"
-            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$SOURCE"
+            test "$(gh api "repos/$GH_REPO/commits/$TAG" --jq .sha)" = "$RELEASE_COMMIT"
           fi
 
           gh release create "$TAG" "${options[@]}" ./*
           gh release view "$TAG" --json databaseId,isDraft,tagName,targetCommitish > ../draft.json
-          draft_id=$(jq -er --arg tag "$TAG" --arg sha "$SOURCE" \
+          draft_id=$(jq -er --arg tag "$TAG" --arg sha "$RELEASE_COMMIT" \
             'select(.isDraft and .tagName == $tag and .targetCommitish == $sha) | .databaseId' ../draft.json)
           gh api "repos/$GH_REPO/releases/$draft_id/assets?per_page=100" > ../uploaded.json
           python3 - <<'PY'

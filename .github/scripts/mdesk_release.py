@@ -47,12 +47,27 @@ def review():
         return None
     require(os.environ["GITHUB_REF"] == "refs/heads/feature/mdesk-1.0", "Unexpected branch")
     data = json.loads(REVIEW.read_text())
+    require(data["tag_target"] == "release-commit", "Expected a release metadata commit")
     require(set(data["archives"]) == set(PACKAGES), "Pin every public package")
     require(all(re.fullmatch(r"sha256:[0-9a-f]{64}", d) for d in data["archives"].values()),
             "Invalid artifact digest")
     require(all(type(data[k]) is int and data[k] > 0 for k in ("desktop", "mobile")),
             "Invalid build number")
     return data
+
+
+def check_release_delta(source, head):
+    # A reviewed build may be tagged at a newer release metadata commit only.
+    allowed = {
+        ".github/mdesk/reuse-builds.json", ".github/mdesk/notes.md",
+        ".github/scripts/mdesk_release.py", ".github/workflows/mdesk-release.yml",
+        ".github/workflows/mdesk-desktop.yml", ".github/workflows/mdesk-mobile.yml",
+        "docs/mdesk-releases.md",
+    }
+    changed = git(".", "diff", "--no-renames", "--name-only", "-z", source, head).decode()
+    for path in changed.split("\0"):
+        if path and path not in allowed and not re.fullmatch(r"docs/releases/mdesk-v[0-9a-z.-]+\.md", path):
+            raise SystemExit("Application tree differs from the reviewed build. Publish a fresh tag.")
 
 
 def plan():
@@ -67,6 +82,8 @@ def plan():
             "Expected mdesk-vX.Y.Z or mdesk-vX.Y.Z-preview.N (also alpha, beta, rc)")
     require(re.fullmatch("[0-9a-f]{40}", source), "Invalid source commit")
     git(".", "merge-base", "--is-ancestor", source, head)
+    if data:
+        check_release_delta(source, head)
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
         print(f"source={source}\ntag={tag}\nreuse={str(bool(data)).lower()}", file=output)
 
@@ -190,6 +207,10 @@ def package():
     changes = Path("docs/releases", tag + ".md")
     note = changes.read_text().strip() if changes.is_file() else ""
     template = Path(".github/mdesk/notes.md").read_text()
+    if data:
+        note += ("\\n\\n本次标签包含额外的发布工作流与说明。安装包对应的提交为 "
+                 f"[`{source[:12]}`]({WEB}/commit/{source})，完整源码请下载 "
+                 f"[`mdesk-{source[:12]}.tar.gz`]({WEB}/releases/download/{tag}/mdesk-{source[:12]}.tar.gz)。")
     (stage / "notes.md").write_text(template.replace("{{CHANGES}}", note)
                                     .replace("{{SOURCE}}", source).replace("{{TAG}}", tag))
 
