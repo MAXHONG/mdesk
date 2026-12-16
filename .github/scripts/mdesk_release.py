@@ -60,9 +60,10 @@ def check_release_delta(source, head):
     # A reviewed build may be tagged at a newer release metadata commit only.
     allowed = {
         ".github/mdesk/reuse-builds.json", ".github/mdesk/notes.md",
+        ".github/mdesk/notarize.sh",
         ".github/scripts/mdesk_release.py", ".github/workflows/mdesk-release.yml",
         ".github/workflows/mdesk-desktop.yml", ".github/workflows/mdesk-mobile.yml",
-        "docs/mdesk-releases.md",
+        "docs/mdesk-releases.md", "docs/mdesk-1.0.md",
     }
     changed = git(".", "diff", "--no-renames", "--name-only", "-z", source, head).decode()
     for path in changed.split("\0"):

@@ -5,8 +5,31 @@
 ## 新版本
 
 1. 完成代码和版本信息更新。可将本次变更写入 `docs/releases/mdesk-v版本号.md`，文件名和标签一致。检查文件内容适合公开。
-2. 在已推送的目标提交上创建标签。例如预览版用 `git tag mdesk-v1.0.0-preview.2`，然后运行 `git push origin refs/tags/mdesk-v1.0.0-preview.2`。也接受 `alpha.N`、`beta.N` 和 `rc.N`。只有 `mdesk-v主版本.次版本.修订号` 形式会发布为正式版。不要使用上游的纯数字或 `v` 前缀标签。
-3. 在 Actions 的 **MDesk release** 中查看结果。标记正式版前应完成正式签名、平台测试并同步更新下载说明。当前构建仍使用测试签名，版本标签不会自动修改应用内部版本或安装包签名。
+2. 在已推送的目标提交上创建新标签。例如预览版用 `git tag mdesk-v1.0.0-preview.3`，然后运行 `git push origin refs/tags/mdesk-v1.0.0-preview.3`。也接受 `alpha.N`、`beta.N` 和 `rc.N`。只有 `mdesk-v主版本.次版本.修订号` 形式会发布为正式版。不要使用上游的纯数字或 `v` 前缀标签。
+3. 在 Actions 的 **MDesk release** 中查看结果。标签不会自动修改应用内部版本。macOS 发布包自动签名和公证，其他平台的签名及真机验收需分别安排。
+
+## macOS 签名和公证
+
+在仓库的 **Settings → Environments** 中创建 `mdesk-macos-release`，限制为 `mdesk-v*` 标签和复用已审核构建的 `feature/mdesk-1.0` 分支。只有可信维护者应能更新这些引用。把以下五项放在该环境的 Secrets 中，禁止提交到 Git 或用公开变量保存。
+
+| 环境密钥 | 用途 |
+| --- | --- |
+| `MDESK_MAC_CERT_P12_BASE64` | 经 Base64 编码的加密 PKCS#12 文件，含独立的 Developer ID Application 证书、私钥及中间证书 |
+| `MDESK_MAC_CERT_PASSWORD` | PKCS#12 导出口令 |
+| `MDESK_APPLE_API_KEY_P8_BASE64` | 经 Base64 编码的 App Store Connect 团队 API 私钥 |
+| `MDESK_APPLE_API_KEY_ID` | 对应的 Key ID |
+| `MDESK_APPLE_API_ISSUER` | 对应的 Issuer ID |
+
+普通构建继续使用临时签名。发布作业核对构建摘要后，单独在 macOS 上使用临时钥匙串签署嵌套组件、服务和主应用。每个架构分别提交 Apple，获批后给应用装订票据并重新打包。重新解压后必须通过签名、票据和 Gatekeeper 检查。任一步失败都会阻止发布。续期时请保留应用标识及开发团队，成对替换证书与导出口令。
+
+在下载目录中比对下载包和 `SHA256SUMS` 中对应的一行。以 Apple Silicon 为例，解压后在同一目录运行以下命令。
+
+```sh
+grep '  mdesk-macos-arm64.zip$' SHA256SUMS | shasum -a 256 -c -
+codesign --verify --deep --strict MDesk.app
+xcrun stapler validate MDesk.app
+spctl --assess --type execute --verbose MDesk.app
+```
 
 ## 发布内容和失败处理
 

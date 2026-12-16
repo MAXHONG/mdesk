@@ -19,7 +19,7 @@ dart tool/mdesk_assets.dart
 
 可在 GitHub Actions 仓库变量设置公开的 MDESK_ID_SERVER 和 MDESK_SERVER_PUBLIC_KEY，另可设置 MDESK_RELAY_SERVER、MDESK_TRANSPORT（tcp 或 udp）。变量会编译进客户端，不能含秘密。服务端必须支持选择的登记模式。现有用户的显式配置优先。未提供完整配置时请留空整组变量。原服务不参与自动化测试。
 
-Windows 为解压使用的预览包。Linux 的 mdesk 包独立安装到 /opt/mdesk，不安装上游系统服务。macOS 采用本地临时签名，Android 采用临时测试签名，iOS 为未签名的真机归档。正式分发需分别完成签名和真机验收。保留上游核心版本号以便协议互通。
+Windows 为解压使用的预览包。Linux 的 mdesk 包独立安装到 /opt/mdesk，不安装上游系统服务。macOS 普通测试构建采用临时签名，从 1.0.0-preview.2 起，GitHub Releases 的 macOS 包使用 Developer ID 签名并通过 Apple 公证。Android 采用临时测试签名，iOS 为未签名的真机归档。保留上游核心版本号以便协议互通。
 
 ## 源码和声明
 
