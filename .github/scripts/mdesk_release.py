@@ -209,7 +209,7 @@ def package():
     note = changes.read_text().strip() if changes.is_file() else ""
     template = Path(".github/mdesk/notes.md").read_text()
     if data:
-        note += ("\\n\\n本次标签包含额外的发布工作流与说明。安装包对应的提交为 "
+        note += ("\n\n安装包对应的提交为 "
                  f"[`{source[:12]}`]({WEB}/commit/{source})，完整源码请下载 "
                  f"[`mdesk-{source[:12]}.tar.gz`]({WEB}/releases/download/{tag}/mdesk-{source[:12]}.tar.gz)。")
     (stage / "notes.md").write_text(template.replace("{{CHANGES}}", note)

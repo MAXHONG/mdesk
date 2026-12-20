@@ -1,20 +1,20 @@
 {
-  "version": "1.0.0-preview.2",
-  "attempt": 2,
+  "version": "1.0.0-preview.3",
+  "attempt": 1,
   "tag_target": "release-commit",
-  "source": "cd3e7b5b47fc9313f6264bb520f6723fdb573343",
-  "desktop": 49732067567,
-  "mobile": 49732067511,
+  "source": "150ebe4882ba13a093ff1db007421d5bd5bd79b6",
+  "desktop": 50605172204,
+  "mobile": 50605172206,
   "archives": {
-    "mdesk-android-arm64-v8a-debug-signed": "sha256:f5e8e8c8372ad7e58a6d1a008de6ac50310f67d7b25465953fc1af74b82d907d",
-    "mdesk-android-armeabi-v7a-debug-signed": "sha256:49b840ca7909bc0184abef07861bada3920f53ff5be39b3529c1eb5077a9c117",
-    "mdesk-android-x86_64-debug-signed": "sha256:fc48cf2ebfdc5b35e03b57ed5a933fab9a2f87b1f7e61991349a0d1f32e90649",
-    "mdesk-ios-arm64-unsigned": "sha256:edfbe251e335896a6d2bb95661b3d5fd868203853e19b34a149a82c588c0586c",
-    "mdesk-linux-arm64": "sha256:22fd32b847b78cbc0d170c73c6ff2db1fb81bcdf0ddffda576a35d647311be13",
-    "mdesk-linux-x64": "sha256:0ed82c35d9acd0fe38c9877a56601ae7b5df3c33644b02a4a13f72169135c4d6",
-    "mdesk-macos-arm64": "sha256:626d90fcd4a2939d754a70436a46fe2707ccb5365b226ad02860fa7b97550cce",
-    "mdesk-macos-x64": "sha256:06be6e42bbd0f3903da300a7b3ec14677902ee9323a31ac074a8ea5e311003c6",
-    "mdesk-windows-arm64": "sha256:2d0780af26ed3a4bbda736bc1c571a40d9632c69f446598e8ce3dbf29b40b0b7",
-    "mdesk-windows-x64": "sha256:b3addbdcabc99fcf5761cffbbbb10f1a398eb30c84eb520a426852f4c3a51f42"
+    "mdesk-android-arm64-v8a-debug-signed": "sha256:0270a65c4da15445e6096126e92789fd6f0c4574dcae6a7cccfb5847b631f2a1",
+    "mdesk-android-armeabi-v7a-debug-signed": "sha256:39ad365b3cf7162d8d792408829688ca5e47f1db3b61066ed3e25cc39391c71a",
+    "mdesk-android-x86_64-debug-signed": "sha256:ae3e0de41f7cbea9baea1d3ed101b23e7942989da4e98254dd68fe3123ece1a1",
+    "mdesk-ios-arm64-unsigned": "sha256:12122f35231da00179a39ed9bc4ab98b4a378c24bcf7702b43cff384c4303319",
+    "mdesk-linux-arm64": "sha256:33ad846b729fbfec4ee40ac383ebe1651206caff8c00b79d07d9d53b6f7f7430",
+    "mdesk-linux-x64": "sha256:e04fa1e3240723e37b1126c0fd6d929bee82dc67b549cc570483872731a80057",
+    "mdesk-macos-arm64": "sha256:f35e28b073ce4da83946d7cc0ef954bab511b2ede33f391c6285797692323dba",
+    "mdesk-macos-x64": "sha256:cd9d9d90a0292f17889b14d997892663425f95de004e4fcb3066c3d47022facc",
+    "mdesk-windows-arm64": "sha256:8c8db5914d6c68dc2d89f50ec679777e02e46ca9eead27e0da0bb8d805dd8591",
+    "mdesk-windows-x64": "sha256:495dea4ec738d26b4b0c3cf613c8345d222ef85ccc541fb335cf8b12ba28190b"
   }
 }
