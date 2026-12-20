@@ -330,11 +330,16 @@ class _PeersViewState extends State<_PeersView>
           final skipIfMobile =
               (isAndroid || isIOS) && !stateGlobal.isInMainPage;
           final skipIfNotActive = skipIfIsWeb || skipIfMobile || !_isActive;
-          if (!skipIfNotActive && (_queryCount < _maxQueryCount || !p)) {
+          if (!skipIfNotActive && (!isWeb || _queryCount < _maxQueryCount || !p)) {
             if (now.difference(_lastQueryTime) >= _queryInterval) {
-              if (_curPeers.isNotEmpty) {
-                bind.queryOnlines(ids: _curPeers.toList(growable: false));
-                _lastQueryTime = DateTime.now();
+              // Keep direct health checks running after public ID queries stop.
+              final ids = p && _queryCount >= _maxQueryCount
+                  ? _curPeers.where((id) =>
+                      !id.contains('@') && (id.contains('.') || id.contains(':')))
+                  : _curPeers;
+              _lastQueryTime = DateTime.now();
+              if (ids.isNotEmpty) {
+                bind.queryOnlines(ids: ids.toList(growable: false));
                 _queryCount += 1;
               }
             }

@@ -16,6 +16,27 @@ class RdPlatformChannel {
   final MethodChannel _hostMethodChannel =
       MethodChannel("org.rustdesk.rustdesk/host");
 
+  bool _hasMenuBarItem = false;
+  bool get hasMenuBarItem => _hasMenuBarItem;
+
+  Future<void> installMacMenu() async {
+    const menu = MethodChannel('com.8aai.mdesk/menu');
+    menu.setMethodCallHandler((call) async {
+      if (call.method == 'show') await windowOnTop(null);
+    });
+    try {
+      final mark = await rootBundle.load('assets/mdesk_tray.png');
+      _hasMenuBarItem = await menu.invokeMethod<bool>('install', {
+            'icon': mark.buffer.asUint8List(mark.offsetInBytes, mark.lengthInBytes),
+            'open': translate('Open'),
+            'quit': translate('Quit'),
+          }) ??
+          false;
+    } catch (e) {
+      debugPrint('MDesk menu unavailable: $e');
+    }
+  }
+
   /// Bump the position of the mouse cursor, if applicable
   Future<bool> bumpMouse({required int dx, required int dy}) async {
     // No debug output; this call is too chatty.

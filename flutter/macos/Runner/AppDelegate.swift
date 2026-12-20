@@ -12,6 +12,7 @@ class AppDelegate: FlutterAppDelegate {
     
     override func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool {
         if (launched) {
+            (mainFlutterWindow as? MainFlutterWindow)?.showMDesk()
             handle_applicationShouldOpenUntitledFile();
         }
         return true

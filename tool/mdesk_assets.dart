@@ -56,20 +56,25 @@ int _color(double x, double y, bool rounded, bool foreground) {
 }
 
 final _cache = <String, List<int>>{};
-List<int> png(int n, {bool rounded = false, bool foreground = false}) {
-  return _cache.putIfAbsent('$n-$rounded-$foreground', () {
+List<int> png(int n,
+    {bool rounded = false, bool foreground = false, bool tray = false}) {
+  return _cache.putIfAbsent('$n-$rounded-$foreground-$tray', () {
     final alpha = rounded || foreground;
     final row = n * (alpha ? 4 : 3) + 1;
     final raw = Uint8List(n * row);
     final samples = n < 192 ? 4 : 2;
+    final scale = tray ? .55 : 1.0;
     for (int j = 0; j < n; j++) {
       int ptr = j * row + 1;
       for (int i = 0; i < n; i++) {
         int r = 0, g = 0, b = 0, a = 0;
         for (int sy = 0; sy < samples; sy++) {
           for (int sx = 0; sx < samples; sx++) {
-            final c = _color(2 * (i + (sx + .5) / samples) / n - 1,
-                2 * (j + (sy + .5) / samples) / n - 1, rounded, foreground);
+            final c = _color(
+                (2 * (i + (sx + .5) / samples) / n - 1) * scale,
+                (2 * (j + (sy + .5) / samples) / n - 1) * scale,
+                rounded,
+                foreground);
             if (c < 0) continue;
             r += c >> 16;
             g += (c >> 8) & 255;
@@ -118,6 +123,11 @@ void main() {
     if (!['', 'udp', 'tcp'].contains(mode)) throw FormatException('transport');
   }
   save('flutter/assets/mdesk.png', png(256, rounded: true));
+  if (Platform.isMacOS) {
+    final mark = png(36, foreground: true, tray: true);
+    save('flutter/assets/mdesk_tray.png', mark);
+    save('res/mac-tray-dark-x2.png', mark);
+  }
   final icns = <int>[];
   for (final e in {
     'icp4': 16,

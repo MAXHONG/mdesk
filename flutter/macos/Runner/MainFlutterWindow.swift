@@ -36,6 +36,50 @@ class RelativeMouseState {
 }
 
 class MainFlutterWindow: NSWindow {
+    private var menuChannel: FlutterMethodChannel?
+    private var menuItem: NSStatusItem?
+
+    private func registerMenu(_ registrar: FlutterPluginRegistrar) {
+        let channel = FlutterMethodChannel(name: "com.8aai.mdesk/menu", binaryMessenger: registrar.messenger)
+        menuChannel = channel
+        channel.setMethodCallHandler { [weak self] call, result in
+            guard let self = self, call.method == "install",
+                  let args = call.arguments as? [String: Any],
+                  let data = args["icon"] as? FlutterStandardTypedData,
+                  let image = NSImage(data: data.data),
+                  let open = args["open"] as? String,
+                  let quit = args["quit"] as? String else {
+                result(false)
+                return
+            }
+            let item = self.menuItem ?? NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+            guard let button = item.button else {
+                NSStatusBar.system.removeStatusItem(item)
+                self.menuItem = nil
+                result(false)
+                return
+            }
+            image.size = NSSize(width: 18, height: 18)
+            image.isTemplate = true
+            button.image = image
+            button.toolTip = "MDesk"
+            button.setAccessibilityLabel("MDesk")
+            let menu = NSMenu()
+            menu.addItem(withTitle: "\(open) MDesk", action: #selector(self.showMDesk), keyEquivalent: "").target = self
+            menu.addItem(.separator())
+            menu.addItem(withTitle: "\(quit) MDesk", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q").target = NSApp
+            item.menu = menu
+            self.menuItem = item
+            result(true)
+        }
+    }
+
+    @objc func showMDesk() {
+        guard menuItem != nil else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        menuChannel?.invokeMethod("show", arguments: nil)
+    }
+
     private static let fullscreenWorkAreaSizes = NSMapTable<NSWindow, NSValue>(
         keyOptions: [.weakMemory, .objectPointerPersonality],
         valueOptions: .strongMemory
@@ -65,6 +109,7 @@ class MainFlutterWindow: NSWindow {
         // register self method handler
         let registrar = flutterViewController.registrar(forPlugin: "RustDeskPlugin")
         setMethodHandler(registrar: registrar)
+        registerMenu(registrar)
 
         RegisterGeneratedPlugins(registry: flutterViewController)
 

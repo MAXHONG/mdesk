@@ -769,6 +769,12 @@ class _DesktopHomePageState extends State<DesktopHomePage>
       }
     });
     Get.put<RxBool>(svcStopped, tag: 'stop-service');
+    // An installed macOS service already owns its own status item.
+    if (isMacOS &&
+        !bind.mainIsInstalledDaemon(prompt: false) &&
+        bind.mainGetBuildinOption(key: 'hide-tray') != 'Y') {
+      unawaited(RdPlatformChannel.instance.installMacMenu());
+    }
     rustDeskWinManager.registerActiveWindowListener(onActiveWindowChanged);
 
     screenToMap(window_size.Screen screen) => {

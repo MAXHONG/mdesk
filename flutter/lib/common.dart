@@ -2879,6 +2879,10 @@ Future<void> onActiveWindowChanged() async {
   print(
       "[MultiWindowHandler] active window changed: ${rustDeskWinManager.getActiveWindows()}");
   if (rustDeskWinManager.getActiveWindows().isEmpty) {
+    if (isMacOS && RdPlatformChannel.instance.hasMenuBarItem) {
+      await rustDeskWinManager.closeAllSubWindows();
+      return;
+    }
     // close all sub windows
     try {
       if (isLinux) {

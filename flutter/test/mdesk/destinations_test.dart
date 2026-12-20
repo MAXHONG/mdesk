@@ -16,6 +16,10 @@ void main() {
   check(p.resolve(id) == '123456780@example.test:23116?key=$key');
   check(p.resolve('$id/r') == '123456780/r@example.test:23116?key=$key');
   check(p.resolve('192.0.2.1:21118') == '192.0.2.1:21118');
+  check(p.resolve('100.72.0.8') == '100.72.0.8');
+  check(p.resolve('office.example.ts.net') == 'office.example.ts.net:21118');
+  check(p.resolve('office.example.ts.net:31234') == 'office.example.ts.net:31234');
+  check(p.resolve('123456780@example.ts.net') == '123456780@example.ts.net');
   check(p.resolve('123456780@public') == '123456780@public');
   p.remember(id);
   final saved = MDeskDestinations(p.encode());

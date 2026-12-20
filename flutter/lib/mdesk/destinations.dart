@@ -87,6 +87,9 @@ class MDeskDestinations {
 
   static final _numeric = RegExp(r'^[0-9]{6,16}$');
   static final _peer = RegExp(r'^[A-Za-z0-9_-]+(?:/r)?$');
+  static final _magicDns = RegExp(
+      r'^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}ts\.net$',
+      caseSensitive: false);
   bool _known(String id) =>
       id == primary || id == community || servers.containsKey(id);
 
@@ -115,6 +118,7 @@ class MDeskDestinations {
   /// changes to direct IP destinations. User-supplied full addresses win.
   String resolve(String input) {
     final id = input.replaceAll(RegExp(r'\s'), '');
+    if (id.length <= 253 && _magicDns.hasMatch(id)) return '$id:21118';
     if (id.isEmpty || id.contains('@') || !_peer.hasMatch(id)) return id;
     final profile = selected(id);
     if (profile == primary) return id;
