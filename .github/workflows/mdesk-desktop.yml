@@ -364,6 +364,7 @@ jobs:
           test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = com.8aai.mdesk
           test "$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")" = MDesk
           test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$app/Contents/Info.plist")" = mdesk
+          python3 tool/mdesk_apple_privacy.py macos "$app"
           lipo "$app/Contents/MacOS/MDesk" -verify_arch "$cpu"
           lipo "$app/Contents/MacOS/service" -verify_arch "$cpu"
           for lib in liblibrustdesk.dylib App.framework/App FlutterMacOS.framework/FlutterMacOS; do

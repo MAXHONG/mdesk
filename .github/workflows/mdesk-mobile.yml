@@ -266,6 +266,7 @@ jobs:
           archive=flutter/build/ios/archive/Runner.xcarchive
           test -s "$archive/Products/Applications/Runner.app/Runner"
           plutil -lint "$archive/Info.plist"
+          python3 tool/mdesk_apple_privacy.py ios "$archive/Products/Applications/Runner.app"
           info="$archive/Products/Applications/Runner.app/Info.plist"
           test "$(plutil -extract CFBundleIdentifier raw "$info")" = com.8aai.mdesk
           test "$(plutil -extract CFBundleURLTypes.0.CFBundleURLSchemes.0 raw "$info")" = mdesk

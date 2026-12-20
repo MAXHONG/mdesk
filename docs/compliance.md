@@ -27,6 +27,16 @@ Windows 的 serial-windows 0.4.0 包中仅记录了相对路径，已核对[同�
 
 取得组件源码时，可按清单中的 URL 下载锁定的 crate 和 pub 包并核对 SHA-256，或检出 Git 提交及其递归子模块。涉及 MPL 的文件按相应 MPL 许可向接收者提供。保存发布时使用的源码副本、SDK 补丁、编解码库构建选项、依赖变更和实际链接记录。须核查再分发义务和用户可下载性，避免仅依赖随时可能消失的第三方链接。
 
+## Apple SDK 与隐私清单
+
+核对了 [Apple 的第三方 SDK 说明](https://developer.apple.com/support/third-party-SDK-requirements/)。此前的 iOS preview.3 归档中，以下七项未发现各自的隐私清单。已选择带清单的上游版本，并更新对应来源和声明。
+
+| Flutter 包 | iOS 依赖 |
+| --- | --- |
+| device_info_plus 10.1.2、file_picker 8.0.7、package_info_plus 6.0.0、sqflite 2.3.3+1 | DKImagePickerController 4.3.9、DKPhotoGallery 0.0.19、SwiftyGif 5.4.5 |
+
+新版 sqflite 把 FMDB 的实现放在 Darwin 源码中，已另行收录其 `darwin/FMDB_LICENSE.txt`。在完成归档后运行 `python3 tool/mdesk_apple_privacy.py ios 路径/Runner.app` 或 `python3 tool/mdesk_apple_privacy.py macos 路径/MDesk.app`。工作流按已核对的框架路径检查 13 项 iOS 和 2 项 macOS隐私资源及基本字段格式。SDK 更新时须复核预期清单。还需结合实际联网、数据处理、[需要理由的 API](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)、SDK 签名和目标分发渠道核验应用本身的隐私披露。文件存在不足以证明符合商店政策。Mac 直接分发和 Mac App Store 必须分别评估。
+
 ## 发行前
 
 1. 补足核心库授权证据或替换该实现。复核软件包、版权声明、商标、实际链接结果和源码可重建性。已公开的旧版本也需独立处理。

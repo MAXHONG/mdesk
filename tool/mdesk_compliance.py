@@ -40,7 +40,8 @@ def inputs():
              'libs/mdesk-net/src/lib.rs', 'compliance/dependencies.tsv',
              NOTICES.relative_to(ROOT).as_posix()]
     if CLIENT:
-        paths += ['LICENCE', 'vcpkg.json', 'flutter/pubspec.yaml', 'flutter/pubspec.lock',
+        paths += ['tool/mdesk_apple_privacy.py', 'flutter/windows/runner/Runner.rc',
+                  'LICENCE', 'vcpkg.json', 'flutter/pubspec.yaml', 'flutter/pubspec.lock',
                   '.github/patches/flutter_3.44_pubspec.lock.diff', 'flutter/ios/Podfile.lock',
                   'flutter/macos/Podfile.lock', 'flutter/android/app/build.gradle',
                   'flutter/android/app/src/main/AndroidManifest.xml',
