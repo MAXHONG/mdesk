@@ -731,7 +731,18 @@ impl Drop for CheckTestNatType {
     }
 }
 
+pub(crate) fn mdesk_needs_id_server() -> bool {
+    get_app_name() == "MDesk"
+        && config::EXE_RENDEZVOUS_SERVER.read().unwrap().is_empty()
+        && get_custom_rendezvous_server(Config::get_option("custom-rendezvous-server"))
+            .trim()
+            .is_empty()
+}
+
 pub fn test_nat_type() {
+    if mdesk_needs_id_server() {
+        return;
+    }
     test_ipv6_sync();
     use std::sync::atomic::{AtomicBool, Ordering};
     std::thread::spawn(move || {
@@ -777,6 +788,9 @@ pub fn test_nat_type() {
 async fn test_nat_type_() -> ResultType<bool> {
     log::info!("Testing nat ...");
     let start = std::time::Instant::now();
+    if mdesk_needs_id_server() {
+        return Ok(true);
+    }
     let server1 = Config::get_rendezvous_server();
     let server2 = crate::increase_port(&server1, -1);
     let mut msg_out = RendezvousMessage::new();
@@ -828,6 +842,9 @@ async fn test_nat_type_() -> ResultType<bool> {
 }
 
 pub async fn get_rendezvous_server(ms_timeout: u64) -> (String, Vec<String>, bool) {
+    if mdesk_needs_id_server() {
+        return (String::new(), Vec::new(), false);
+    }
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let (mut a, mut b) = get_rendezvous_server_(ms_timeout);
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -1346,6 +1363,9 @@ fn get_api_server_(api: String, custom: String) -> String {
         } else {
             return format!("http://{}", s);
         }
+    }
+    if get_app_name() == "MDesk" {
+        return String::new();
     }
     "https://admin.rustdesk.com".to_owned()
 }

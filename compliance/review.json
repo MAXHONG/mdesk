@@ -1,0 +1,30 @@
+{
+  "hbb_common": {
+    "status": "pending",
+    "scope": "核实 4aa4ed26519b15ede45ca3fa5b955c687b4cd3ae 对应实现、协议定义及生成代码的授权范围，或改用可证明授权的实现。"
+  },
+  "native": {
+    "status": "pending",
+    "scope": "按实际镜像或安装包核实原生库、运行库与源码供应。"
+  },
+  "source": {
+    "status": "pending",
+    "scope": "用交付的源码和脚本验证构建，公开与实际运行服务匹配的免费源码入口。"
+  },
+  "privacy": {
+    "status": "pending",
+    "scope": "补全实际运营者、联系渠道、保留和删除规则、数据流向及授权流程。"
+  },
+  "mainland": {
+    "status": "pending",
+    "scope": "按实际业务确认 APP 备案、经营资质、跨境数据与用户保护要求。"
+  },
+  "attribution": {
+    "status": "pending",
+    "scope": "复核待确认的版权声明、编解码及专利、Flutter 引擎、字体素材和原生 SDK。"
+  },
+  "mobile": {
+    "status": "pending",
+    "scope": "确认 Android 与 iOS 分发签名、商店协议、权限披露和隐私清单。"
+  }
+}

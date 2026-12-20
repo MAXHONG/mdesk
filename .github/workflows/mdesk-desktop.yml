@@ -115,6 +115,11 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
+      - name: Verify notices and select MDesk software codecs
+        id: compliance
+        shell: bash
+        run: python3 tool/mdesk_compliance.py prepare
+
       - name: Restore generated bindings for this SDK
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
         with:
@@ -284,8 +289,7 @@ jobs:
             export PATH="$RUNNER_TEMP/vcpkg-tools/bin:$PATH"
           fi
           if [[ "$RUNNER_OS" == macOS && "$ARCH" == arm64 && "$(uname -m)" == x86_64 ]]; then
-            # The upstream FFmpeg overlay is host-only on macOS. The Intel
-            # fallback produces a software-codec build for ARM, with no x86 libs.
+            # An Intel runner targeting ARM must not link host libraries.
             python3 - <<'PYTHON'
           import json, pathlib
           p = pathlib.Path("vcpkg.json")
@@ -297,6 +301,7 @@ jobs:
           fi
           "$VCPKG_ROOT/vcpkg" install --triplet "$TRIPLET" \
             --x-install-root="$VCPKG_ROOT/installed" --clean-after-build
+          python3 tool/mdesk_compliance.py native
 
       - name: Build the Linux Debian package
         if: runner.os == 'Linux'
@@ -310,7 +315,7 @@ jobs:
           # No separately downloaded privileged DRM capture helper in test builds.
           # Avoid inheriting the CI user's UID/GID on system service binaries.
           sed -i 's/dpkg-deb -b tmpdeb/dpkg-deb --root-owner-group -b tmpdeb/g' build.py
-          python3 build.py --flutter --hwcodec --unix-file-copy-paste --no-drm
+          python3 build.py --flutter --unix-file-copy-paste --no-drm
           mkdir dist
           mv rustdesk-*.deb "dist/$PACKAGE.deb"
           test "$(dpkg-deb -f "dist/$PACKAGE.deb" Architecture)" = "$DEB_ARCH"
@@ -327,7 +332,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          args=(--flutter --hwcodec --unix-file-copy-paste)
+          args=(--flutter --unix-file-copy-paste)
           cpu=x86_64
           if [[ "$ARCH" == arm64 ]]; then
             cpu=arm64
@@ -386,8 +391,7 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $buildArgs = @('--portable', '--flutter', '--skip-portable-pack', '--hwcodec')
-          if ($env:ARCH -eq 'x64') { $buildArgs += '--vram' }
+          $buildArgs = @('--portable', '--flutter', '--skip-portable-pack')
           python3 build.py @buildArgs
           if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
           $folder = "flutter/build/windows/$env:ARCH/runner/Release"
@@ -416,6 +420,7 @@ jobs:
           PY
 
       - name: Upload desktop test package
+        if: steps.compliance.outputs.distributable == 'true' || github.event.repository.private
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: ${{ env.PACKAGE }}

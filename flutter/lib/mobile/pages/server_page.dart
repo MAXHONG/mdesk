@@ -946,7 +946,7 @@ class ClientInfo extends StatelessWidget {
 
 void androidChannelInit() {
   gFFI.setMethodCallHandler((method, arguments) {
-    debugPrint("flutter got android msg,$method,$arguments");
+    debugPrint("Android method: $method");
     try {
       switch (method) {
         case "start_capture":

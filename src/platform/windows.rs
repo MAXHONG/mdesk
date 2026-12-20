@@ -2505,6 +2505,7 @@ pub fn elevate(arg: &str) -> ResultType<bool> {
     )
 }
 
+#[cfg(feature = "impersonate_system")]
 pub fn run_as_system(arg: &str) -> ResultType<()> {
     let exe = std::env::current_exe()?.to_string_lossy().to_string();
     if impersonate_system::run_as_system(&exe, arg).is_err() {
@@ -2513,6 +2514,12 @@ pub fn run_as_system(arg: &str) -> ResultType<()> {
     Ok(())
 }
 
+#[cfg(not(feature = "impersonate_system"))]
+pub fn elevate_or_run_as_system(_: bool, _: bool, _: bool) {
+    log::warn!("Portable SYSTEM mode is unavailable in this MDesk build");
+}
+
+#[cfg(feature = "impersonate_system")]
 pub fn elevate_or_run_as_system(is_setup: bool, is_elevate: bool, is_run_as_system: bool) {
     // avoid possible run recursively due to failed run.
     log::info!(

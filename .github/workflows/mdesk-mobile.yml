@@ -67,7 +67,6 @@ jobs:
                   target='aarch64-linux-android',
                   abi='arm64-v8a',
                   sysroot='aarch64-linux-android',
-                  script='ndk_arm64.sh',
                   platform='android-arm64',
               ),
               dict(
@@ -76,7 +75,6 @@ jobs:
                   target='armv7-linux-androideabi',
                   abi='armeabi-v7a',
                   sysroot='arm-linux-androideabi',
-                  script='ndk_arm.sh',
                   platform='android-arm',
               ),
               dict(
@@ -85,7 +83,6 @@ jobs:
                   target='x86_64-linux-android',
                   abi='x86_64',
                   sysroot='x86_64-linux-android',
-                  script='ndk_x64.sh',
                   platform='android-x64',
               ),
               dict(
@@ -143,6 +140,11 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+
+      - name: Verify notices and select MDesk software codecs
+        id: compliance
+        shell: bash
+        run: python3 tool/mdesk_compliance.py prepare
 
       - name: Make space for Android native builds
         if: runner.os == 'Linux'
@@ -235,12 +237,12 @@ jobs:
           ANDROID_NDK_ROOT: ${{ steps.ndk.outputs.ndk-path }}
           ABI: ${{ matrix.abi }}
           SYSROOT: ${{ matrix.sysroot }}
-          SCRIPT: ${{ matrix.script }}
           PLATFORM: ${{ matrix.platform }}
         run: |
           bash flutter/build_android_deps.sh "$ABI"
+          python3 tool/mdesk_compliance.py native
           cargo install cargo-ndk --version 3.1.2 --locked
-          bash "flutter/$SCRIPT"
+          cargo ndk --platform 21 --target "$TARGET" build --locked --release --features flutter
           libs="flutter/android/app/src/main/jniLibs/$ABI"
           mkdir -p "$libs" dist
           cp "target/$TARGET/release/liblibrustdesk.so" "$libs/librustdesk.so"
@@ -258,7 +260,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           "$VCPKG_ROOT/vcpkg" install --triplet arm64-ios --x-install-root="$VCPKG_ROOT/installed"
-          cargo build --locked --features flutter,hwcodec --release --target "$TARGET" --lib
+          python3 tool/mdesk_compliance.py native
+          cargo build --locked --features flutter --release --target "$TARGET" --lib
           (cd flutter && flutter build ipa --release --no-pub --no-codesign)
           archive=flutter/build/ios/archive/Runner.xcarchive
           test -s "$archive/Products/Applications/Runner.app/Runner"
@@ -279,7 +282,8 @@ jobs:
           shasum -a 256 "$PACKAGE".* | tee SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
           shasum -a 256 -c SHA256SUMS
 
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      - if: steps.compliance.outputs.distributable == 'true' || github.event.repository.private
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mdesk-${{ matrix.package }}
           path: dist/

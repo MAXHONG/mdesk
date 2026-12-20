@@ -82,6 +82,10 @@ def plan():
                          r"(?:-(?:preview|alpha|beta|rc)\.[1-9]\d*)?", tag, re.ASCII),
             "Expected mdesk-vX.Y.Z or mdesk-vX.Y.Z-preview.N (also alpha, beta, rc)")
     require(re.fullmatch("[0-9a-f]{40}", source), "Invalid source commit")
+    subprocess.run([sys.executable, "tool/mdesk_compliance.py", "release"], check=True)
+    if "-" not in tag[len(PREFIX):]:
+        require(not any("debug-signed" in n or "unsigned" in n for n in MOBILE),
+                "A stable release requires distribution-signed mobile packages")
     git(".", "merge-base", "--is-ancestor", source, head)
     if data:
         check_release_delta(source, head)

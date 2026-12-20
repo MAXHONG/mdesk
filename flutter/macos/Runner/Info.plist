@@ -43,10 +43,12 @@
 	<string>$(PRODUCT_COPYRIGHT)</string>
 	<key>NSMainNibFile</key>
 	<string>MainMenu</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>MDesk 使用本地网络发现并连接你选择的远程设备，也会检查历史直连设备是否在线。</string>
 	<key>NSCameraUsageDescription</key>
-	<string>Capture video from the camera for the purpose of remote camera viewing.</string>
+	<string>允许后，获准的远程设备可查看此 Mac 摄像头采集的画面。</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Record the sound from microphone for the purpose of the remote desktop.</string>
+	<string>MDesk 在语音通话或声音共享期间向获准的对端发送麦克风声音。</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
     <key>LSUIElement</key>

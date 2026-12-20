@@ -78,7 +78,7 @@ class _MDeskServerPickerState extends State<MDeskServerPicker> {
             title: Text(translate('ID Server')),
             children: [
               item('', translate('Default'), _primary()),
-              item('public', 'RustDesk', '@public'),
+              item('public', 'RustDesk · @public', 'rustdesk.com'),
               for (final s in routes.servers.values)
                 item(s.host, s.title, s.name.isEmpty ? '' : s.host,
                     saved: true),
@@ -128,7 +128,7 @@ class _MDeskServerPickerState extends State<MDeskServerPicker> {
 
   String _primary() {
     final current = bind.mainGetOptionSync(key: 'custom-rendezvous-server');
-    return current.isEmpty ? 'RustDesk · @public' : current;
+    return current.isEmpty ? translate('Configure') : current;
   }
 
   @override

@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_hbb/common.dart';
+import 'package:flutter_hbb/mdesk/legal.dart';
 import 'package:flutter_hbb/common/widgets/audio_input.dart';
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart';
 import 'package:flutter_hbb/consts.dart';
@@ -2666,17 +2667,28 @@ class _AboutState extends State<_About> {
                   child: Text('${translate('ID')}: $myId')
                       .marginSymmetric(vertical: 4.0)),
               InkWell(
-                  onTap: () {
-                    launchUrlString('https://rustdesk.com/privacy.html');
-                  },
+                  onTap: () => showMDeskDocument(context,
+                      translate('Privacy Statement'), mdeskPrivacyAsset),
                   child: Text(
                     translate('Privacy Statement'),
                     style: linkStyle,
                   ).marginSymmetric(vertical: 4.0)),
               InkWell(
-                  onTap: () {
-                    launchUrlString('https://rustdesk.com');
-                  },
+                  onTap: () => showMDeskDocument(context,
+                      translate('End-user license agreement'), mdeskTermsAsset),
+                  child: Text(translate('End-user license agreement'),
+                          style: linkStyle)
+                      .marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () => showMDeskLicenses(context),
+                  child: Text(mdeskLicenseLabel(context), style: linkStyle)
+                      .marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () => launchUrlString(mdeskServerOffer),
+                  child: const Text('MDesk Server · AGPL-3.0', style: linkStyle)
+                      .marginSymmetric(vertical: 4.0)),
+              InkWell(
+                  onTap: () => launchUrlString(mdeskSourceUrl),
                   child: Text(
                     translate('Website'),
                     style: linkStyle,
@@ -2693,7 +2705,7 @@ class _AboutState extends State<_About> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Copyright © ${DateTime.now().toString().substring(0, 4)} Purslane Tech Pte. Ltd.\n$license',
+                            '$mdeskCopyright\n$license',
                             style: const TextStyle(color: Colors.white),
                           ),
                           Text(

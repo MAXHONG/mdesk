@@ -1,5 +1,7 @@
 # MDesk 1.0 preview
 
+[MDesk 发行核对与第三方组件](docs/compliance.md) · [隐私说明草案](flutter/assets/mdesk_privacy.txt) · [开源许可与使用说明](flutter/assets/mdesk_terms.txt)
+
 An independent AGPL-3.0 fork. See [MDesk configuration, source and build notes](docs/mdesk-1.0.md). Upstream reference material follows.
 
 <p align="center">

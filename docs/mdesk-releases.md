@@ -1,6 +1,6 @@
 # MDesk 客户端发布
 
-发布流程所在分支为 `feature/mdesk-1.0`。在包含 `.github/workflows/mdesk-release.yml` 的提交上推送新的 MDesk 版本标签即可触发发布。普通提交继续生成测试包。首次公开预览版通过复用已验证构建发布，后续请从包含发布流程的开发分支打标签。
+发布流程所在分支为 `feature/mdesk-1.0`。在包含 `.github/workflows/mdesk-release.yml` 的提交上推送新的 MDesk 版本标签即可触发发布。普通提交继续测试构建。许可、运营和分发证据待核实时，会暂停公开上传安装包及创建 Release。开始前请先阅读[发行核对](compliance.md)。首次公开预览版通过复用已验证构建发布，后续请从包含发布流程的开发分支打标签。
 
 ## 新版本
 

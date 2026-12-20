@@ -913,13 +913,24 @@ showInputWarnAlert(FFI ffi) {
 
     return CustomAlertDialog(
       title: Text(translate("How to get Android input permission?")),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(translate("android_input_permission_tip1")),
-          const SizedBox(height: 10),
-          Text(translate("android_input_permission_tip2")),
-        ],
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(translate("android_input_permission_tip1")
+                .replaceAll('RustDesk', 'MDesk')),
+            const SizedBox(height: 10),
+            Text(Localizations.localeOf(context).languageCode == 'zh'
+                ? '获准的控制方可以点击、滑动和输入文字。MDesk 会在本机读取当前窗口的控件和输入框内容来执行操作，画面共享可能让对方看到敏感信息。取消不会开启控制。你可随时在系统无障碍设置中关闭 MDesk Input。'
+                : 'An authorized peer can tap, swipe and type. MDesk reads '
+                    'window controls and text fields locally to apply input. '
+                    'Screen sharing can expose sensitive information. Cancel '
+                    'to decline or disable MDesk Input in Accessibility at any time.'),
+            const SizedBox(height: 10),
+            Text(translate("android_input_permission_tip2")
+                .replaceAll('RustDesk', 'MDesk')),
+          ],
+        ),
       ),
       actions: [
         dialogButton("Cancel", onPressed: close, isOutline: true),

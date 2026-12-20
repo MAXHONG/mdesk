@@ -15,6 +15,7 @@ import '../../common.dart';
 import '../../common/widgets/dialog.dart';
 import '../../common/widgets/login.dart';
 import '../../consts.dart';
+import '../../mdesk/legal.dart';
 import '../../models/model.dart';
 import '../../models/platform_model.dart';
 import '../widgets/deploy_dialog.dart';
@@ -37,8 +38,6 @@ class SettingsPage extends StatefulWidget implements PageShape {
   @override
   State<SettingsPage> createState() => _SettingsState();
 }
-
-const url = 'https://rustdesk.com/';
 
 enum KeepScreenOn {
   never,
@@ -1055,12 +1054,12 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 leading: const Icon(Icons.code)),
             SettingsTile(
                 onPressed: (context) async {
-                  await launchUrl(Uri.parse(url));
+                  await launchUrl(Uri.parse(mdeskSourceUrl));
                 },
                 title: Text('${translate('Version')}: $version'),
                 value: Padding(
                   padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('rustdesk.com',
+                  child: Text('MDesk',
                       style: TextStyle(
                         decoration: TextDecoration.underline,
                       )),
@@ -1092,9 +1091,26 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
                 leading: Icon(Icons.perm_identity)),
             SettingsTile(
               title: Text(translate("Privacy Statement")),
-              onPressed: (context) =>
-                  launchUrlString('https://rustdesk.com/privacy.html'),
+              onPressed: (context) => showMDeskDocument(
+                  context, translate("Privacy Statement"), mdeskPrivacyAsset),
               leading: Icon(Icons.privacy_tip),
+            ),
+            SettingsTile(
+              title: Text(translate('End-user license agreement')),
+              onPressed: (context) => showMDeskDocument(context,
+                  translate('End-user license agreement'), mdeskTermsAsset),
+              leading: const Icon(Icons.article_outlined),
+            ),
+            SettingsTile(
+              title: Text(mdeskLicenseLabel(context)),
+              description: Text(mdeskCopyright),
+              onPressed: (context) => showMDeskLicenses(context),
+              leading: const Icon(Icons.balance),
+            ),
+            SettingsTile(
+              title: const Text('MDesk Server · AGPL-3.0'),
+              onPressed: (_) => launchUrlString(mdeskServerOffer),
+              leading: const Icon(Icons.dns_outlined),
             )
           ],
         ),
@@ -1206,12 +1222,11 @@ void showAbout(OverlayDialogManager dialogManager) {
         Text('Version: $version'),
         InkWell(
             onTap: () async {
-              const url = 'https://rustdesk.com/';
-              await launchUrl(Uri.parse(url));
+              await launchUrl(Uri.parse(mdeskSourceUrl));
             },
             child: Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('rustdesk.com',
+              child: Text('MDesk',
                   style: TextStyle(
                     decoration: TextDecoration.underline,
                   )),
