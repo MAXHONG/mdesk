@@ -302,6 +302,9 @@ jobs:
           "$VCPKG_ROOT/vcpkg" install --triplet "$TRIPLET" \
             --x-install-root="$VCPKG_ROOT/installed" --clean-after-build
           python3 tool/mdesk_compliance.py native
+          if [[ "$RUNNER_OS" == Linux && "$ARCH" == x64 ]]; then
+            (cd flutter && flutter test --no-pub test/mdesk_legal_test.dart)
+          fi
 
       - name: Build the Linux Debian package
         if: runner.os == 'Linux'
@@ -395,7 +398,10 @@ jobs:
           python3 build.py @buildArgs
           if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
           $folder = "flutter/build/windows/$env:ARCH/runner/Release"
-          foreach ($file in @('rustdesk.exe', 'librustdesk.dll', 'flutter_windows.dll', 'dylib_virtual_display.dll', 'data/app.so')) {
+          if (Test-Path "$folder/flutter_gpu_texture_renderer_plugin.dll") {
+            throw 'Unreviewed GPU texture renderer in output'
+          }
+          foreach ($file in @('rustdesk.exe', 'librustdesk.dll', 'flutter_windows.dll', 'texture_rgba_renderer_plugin.dll', 'dylib_virtual_display.dll', 'data/app.so')) {
             if (!(Test-Path "$folder/$file" -PathType Leaf)) { throw "Missing $file" }
           }
           New-Item -ItemType Directory dist | Out-Null

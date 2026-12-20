@@ -14,11 +14,16 @@
 | [hwcodec ec38eba](https://github.com/rustdesk-org/hwcodec/tree/ec38ebaf2454269d4c5668a57e3813c6e5541be7) | MDesk 两个 Actions 构建流程不启用 hwcodec 或 vram，移除该配置下的 FFmpeg 和 MFX 构建请求。可选开发依赖仍在锁文件。软件编解码可能增加 CPU 负载，不能依赖硬件 H.264 或 H.265 支持 |
 | [impersonate-system 2f42901](https://github.com/rustdesk-org/impersonate-system/tree/2f429010a5a10b1fe5eceb553c6672fd53d20167) | 保留为可选开发依赖，默认不编译。Windows 便携版不启动需要切换至 SYSTEM 的辅助进程。不要以打开全部功能的方式分发 |
 | [default_net 78f8f70](https://github.com/rustdesk-org/default_net/tree/78f8f70cd85151a3a2c4a3230d80d5272703c02e) | 以本项目独立编写的接口适配器和已有的 mac_address 替换。版本检查指纹所取网卡可能变化。登记用的 get_uuid、密钥和 ID 存储路径未改。局域网发现所用的 default-net 是另一项依赖 |
+| [flutter_gpu_texture_renderer 08a471b](https://github.com/rustdesk-org/flutter_gpu_texture_renderer/blob/08a471bb8ceccdd50483c81cdfa8b81b07b14b87/LICENSE) | 该版本许可文件只有待填写提示。移除 Flutter 依赖、Windows 多窗口注册和显存纹理创建与销毁路径。使用已有 RGBA 纹理实现。此分支不支持手动打开 vram |
 | 图标 | 原六个无独立来源记录的图标字体已换为 Flutter Material 图标。继续核查其余 SVG、图片与实际 SDK 的声明 |
 | Linux、Apple 与媒体 | 复核 rust-pulsectl 的 GPL、webm 和部分 Rust 及 Dart 包的 MPL、contextmenu 的 EUPL，以及实际分发的原生库、媒体专利和 SDK 义务。按适用许可提供源码、修改和构建材料 |
 | Android、Windows | 核对最终 Gradle runtimeClasspath、Java 类库与 Classpath 例外、原生库、Windows 引擎及随附 DLL。仓库的 Android 直接依赖和预置包摘要只能作为起点 |
 
 `package` 和 `source` 标记包内或上游原文，`pom` 标记 Maven 声明，`text-match` 和名称中的 `-like` 为文本初筛。`standard-text` 附标准许可正文，仍需核对原作者要求的额外声明。`verify-attribution` 有许可声明但需核对 copyright 原文。`needs-review` 和 `check-runtime` 保留未决事项。声明文本用 SHA-256 与清单对应。部分组件为多重许可，附上多个文本不会改变权利人给出的选项。Flutter 还会呈现自身和 Dart 包的许可。MDesk 工作流将安装的 vcpkg copyright 追加到本次应用的离线许可页。
+
+Windows x64 补丁引擎的下载包已校验 SHA-256，压缩包没有独立许可清单。已补入 Flutter 3.24.5 引擎 BSD 原文，和[补丁仓库的许可](https://github.com/rustdesk/engine/blob/9176a596b1f82625dfe8831edbcc4f2c9dc22da9/LICENSE)一致。[构建脚本](https://github.com/rustdesk/engine/blob/9176a596b1f82625dfe8831edbcc4f2c9dc22da9/.github/workflows/flutter-engine-windows-x64-release-build.yml)引用分支和外部补丁，尚需证明这些补丁及内部库与成品的对应关系。
+
+Windows 的 serial-windows 0.4.0 包中仅记录了相对路径，已核对[同一版本仓库根许可](https://github.com/dcuddeback/serial-rs/blob/7ed6540c2789b7c7365cd7a89fcb7bac7c567de8/LICENSE)。对 half、widestring 和 siphasher 采用其允许的 Apache-2.0 选项，补全正文。
 
 取得组件源码时，可按清单中的 URL 下载锁定的 crate 和 pub 包并核对 SHA-256，或检出 Git 提交及其递归子模块。涉及 MPL 的文件按相应 MPL 许可向接收者提供。保存发布时使用的源码副本、SDK 补丁、编解码库构建选项、依赖变更和实际链接记录。须核查再分发义务和用户可下载性，避免仅依赖随时可能消失的第三方链接。
 

@@ -28,6 +28,13 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def validate_notice(body):
+    text = body.strip().lower()
+    require(text and 'todo: add your license here' not in text
+            and not re.fullmatch(r'(?:\.\.?/)+(?:licen[cs]e|copying)(?:\.\w+)?', text),
+            'Missing license or unresolved license reference')
+
+
 def inputs():
     paths = ['Cargo.toml', 'Cargo.lock', 'libs/mdesk-net/Cargo.toml',
              'libs/mdesk-net/src/lib.rs', 'compliance/dependencies.tsv',
@@ -69,6 +76,7 @@ def check():
     for section in NOTICES.read_text(encoding='utf-8').split(SEPARATOR):
         title, body = section.split('\n', 1)
         require(title.strip() and body.strip(), 'Empty notice')
+        validate_notice(body)
         texts.add(sha(body.strip().encode()))
     license_text = (ROOT / ('LICENCE' if CLIENT else 'LICENSE')).read_text(encoding='utf-8')
     normalized = '\n'.join(line.rstrip() for line in license_text.splitlines()).strip()
@@ -80,6 +88,10 @@ def check():
             require(row['target_or_flutter_sdk'] == 'lock-only', 'Unreviewed optional component')
     require('rustdesk-org/default_net#' not in (ROOT / 'Cargo.lock').read_text(encoding='utf-8'),
             'Unexpected external default_net')
+    for name in ['flutter/pubspec.yaml', 'flutter/pubspec.lock',
+                 '.github/patches/flutter_3.44_pubspec.lock.diff']:
+        require('flutter_gpu_texture_renderer' not in (ROOT / name).read_text(encoding='utf-8'),
+                'Unreviewed GPU plugin')
     print(f'{len(rows)} inventory rows and {len(texts)} notice blocks verified')
     return rows
 
@@ -135,6 +147,7 @@ def native():
             except UnicodeDecodeError:
                 text = body.decode('latin-1')
             require(text.strip() and '\x00' not in text and SEPARATOR not in text, 'Bad native notice')
+            validate_notice(text)
             dest.write(SEPARATOR + 'vcpkg / ' + package + '\n' + text.strip() + '\n')
     print(f'Added {len(copyrights)} installed native notices')
 
