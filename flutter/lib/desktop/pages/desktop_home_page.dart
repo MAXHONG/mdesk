@@ -80,11 +80,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
     final isOutgoingOnly = bind.isOutgoingOnly();
     final children = <Widget>[
       if (!isOutgoingOnly) buildPresetPasswordWarning(),
-      if (bind.isCustomClient())
-        Align(
-          alignment: Alignment.center,
-          child: loadPowered(context),
-        ),
       Align(
         alignment: Alignment.center,
         child: Padding(
@@ -96,11 +91,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                 fontSize: 25, fontWeight: FontWeight.w700, letterSpacing: -0.8)),
           ]),
         ),
-      ),
-      Text(
-        translate('mdesk-build'),
-        textAlign: TextAlign.center,
-        style: Theme.of(context).textTheme.bodySmall,
       ),
       buildTip(context),
       if (!isOutgoingOnly) buildIDBoard(context),

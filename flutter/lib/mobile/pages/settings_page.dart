@@ -292,19 +292,8 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
     final outgoingOnly = bind.isOutgoingOnly();
     final incomingOnly = bind.isIncomingOnly();
     final customClientSection = CustomSettingsSection(
-        child: Column(
-      children: [
-        if (bind.isCustomClient())
-          Align(
-            alignment: Alignment.center,
-            child: loadPowered(context),
-          ),
-        Align(
-          alignment: Alignment.center,
-          child: loadLogo(),
-        )
-      ],
-    ));
+      child: Align(alignment: Alignment.center, child: loadLogo()),
+    );
     final List<AbstractSettingsTile> enhancementsTiles = [];
     final enable2fa = bind.mainHasValid2FaSync();
     final List<AbstractSettingsTile> tfaTiles = [
@@ -1062,8 +1051,7 @@ class _SettingsState extends State<SettingsPage> with WidgetsBindingObserver {
           tiles: [
             SettingsTile(
                 onPressed: (context) => launchUrlString(mdeskSourceUrl),
-                title: Text(translate('mdesk-build')),
-                description: Text(translate('mdesk-source')),
+                title: Text(translate('mdesk-source')),
                 leading: const Icon(Icons.code)),
             SettingsTile(
                 onPressed: (context) async {

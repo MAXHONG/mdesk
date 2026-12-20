@@ -2648,8 +2648,6 @@ class _AboutState extends State<_About> {
               const SizedBox(
                 height: 8.0,
               ),
-              SelectionArea(
-                  child: Text(translate('mdesk-build'))),
               InkWell(
                   onTap: () => launchUrlString(mdeskSourceUrl),
                   child: Text(translate('mdesk-source'), style: linkStyle)

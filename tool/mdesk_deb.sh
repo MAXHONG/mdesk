@@ -19,7 +19,7 @@ Architecture: $DEB_ARCH
 Maintainer: MDesk <noreply@users.noreply.github.com>
 Section: net
 Priority: optional
-Description: MDesk 1.0 preview, based on RustDesk (AGPL-3.0)
+Description: MDesk remote desktop client
 EOF
 dpkg-deb -f "dist/$PACKAGE.deb" Depends | sed '/^$/d;s/^/Depends: /' >> "$out/DEBIAN/control"
 cat > "$out/usr/share/applications/mdesk.desktop" <<'EOF'
